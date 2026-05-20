@@ -48,4 +48,30 @@ export class UserController {
 
     return res.status(200).json(new ApiResponse(200, user))
   })
+
+  resend_verification_otp = async_handler(
+    async (req: Request, res: Response) => {
+      await this.user_service.resend_verification_otp(req.body)
+
+      return res.status(200).json(new ApiResponse(200, null))
+    }
+  )
+
+  verify_otp = async_handler(async (req: Request, res: Response) => {
+    await this.user_service.verify_otp(req.body)
+
+    return res.status(200).json(new ApiResponse(200, null))
+  })
+
+  forgot_password = async_handler(async (req: Request, res: Response) => {
+    await this.user_service.forgot_password(req.body)
+
+    return res.status(200).json(new ApiResponse(200, null))
+  })
+
+  reset_password = async_handler(async (req: Request, res: Response) => {
+    await this.user_service.reset_password(req.body)
+
+    return res.status(200).json(new ApiResponse(200, null))
+  })
 }

@@ -24,7 +24,7 @@ export class NotificationJobService {
   ) {}
 
   async create(
-    data: TCreateNotificationJob
+    data: Omit<TCreateNotificationJob, "status">
   ): Promise<TNotificationJobResponse> {
     // If someone intentionally want to add two exact same jobs it will return the existing job
     // Fix it

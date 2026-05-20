@@ -16,7 +16,7 @@ export const create_notification_job_schema = z.object({
   user_id: z.string().uuid().optional(),
   payload: jsonb_schema,
   priority: z.number().int().default(0),
-  status: notification_job_status_schema.default("pending"),
+  status: notification_job_status_schema.optional().default("pending"),
   idempotency_key: z.string().min(1),
   scheduled_at: z.date().optional().nullable(),
   max_attempts: z.number().int().optional(),

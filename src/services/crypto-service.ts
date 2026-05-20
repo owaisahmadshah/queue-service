@@ -40,4 +40,17 @@ export class CryptoService {
       .update(JSON.stringify(ordered))
       .digest("hex")
   }
+
+  public gen_numeric_otp(length: number = 6): string {
+    if (length < 4 || length > 10) {
+      throw new Error("OTP length must be between 4 and 10 digits for safety.")
+    }
+
+    const min = Math.pow(10, length - 1)
+    const max = Math.pow(10, length) - 1
+
+    const secure_number = crypto.randomInt(min, max + 1)
+
+    return secure_number.toString()
+  }
 }

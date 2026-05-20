@@ -45,6 +45,20 @@ export class UserRepository {
     return result.rows[0]
   }
 
+  async update_verification_status(id: string, is_verified: boolean) {
+    const query = `
+      UPDATE users
+      SET is_verified = $1
+      WHERE id = $2
+      RETURNING email, created_at, is_verified
+    `
+    const values = [is_verified, id]
+
+    const result = await pool.query(query, values)
+
+    return result.rows[0]
+  }
+
   async find_by_email(email: string) {
     const query = `
       SELECT id, email, password, created_at, is_verified

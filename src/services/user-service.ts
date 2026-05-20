@@ -2,21 +2,30 @@ import { inject, injectable } from "tsyringe"
 
 import type {
   TCreateUser,
+  TForgotPassword,
+  TResendVerificationOtp,
+  TResetPassword,
   TSignInUser,
   TUpdatePassword,
+  TVerifyOtp,
 } from "../types/user-type.js"
 
 import { UserRepository } from "../repositories/user-repository.js"
 import { ApiError } from "../utils/api-error.js"
 import { TokenService } from "./token-service.js"
 import { CryptoService } from "./crypto-service.js"
+import { RedisService } from "./redis-service.js"
+import { NotificationJobService } from "./notification_job-service.js"
 
 @injectable()
 export class UserService {
   constructor(
     @inject(UserRepository) private user_repository: UserRepository,
     @inject(TokenService) private token_service: TokenService,
-    @inject(CryptoService) private crypto_service: CryptoService
+    @inject(CryptoService) private crypto_service: CryptoService,
+    @inject(RedisService) private redis_service: RedisService,
+    @inject(NotificationJobService)
+    private notification_job_service: NotificationJobService
   ) {}
 
   async create_user(user_data: TCreateUser) {
@@ -37,6 +46,36 @@ export class UserService {
       hashed_password
     )
 
+    const otp = this.crypto_service.gen_numeric_otp()
+
+    await this.redis_service.set_otp(created_user.email, otp)
+
+    this.notification_job_service.create({
+      idempotency_key: `welcome-email:${created_user.email}:${Date.now()}`,
+      channel: "email",
+      user_id: created_user.id,
+      priority: 100,
+      max_attempts: 5,
+      payload: {
+        to: created_user.email,
+        subject: "Welcome to Our Service",
+        html: `<p>Hello ${created_user.email}, welcome to our service!</p>`,
+      },
+    })
+
+    this.notification_job_service.create({
+      idempotency_key: `otp-generation:${created_user.email}:${Date.now()}`,
+      channel: "email",
+      user_id: created_user.id,
+      priority: 100,
+      max_attempts: 5,
+      payload: {
+        to: created_user.email,
+        subject: "Your Verification Code",
+        html: `<h1>Verify Your Account</h1><p>Your one-time code is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+      },
+    })
+
     return created_user
   }
 
@@ -48,8 +87,24 @@ export class UserService {
     }
 
     if (!user.is_verified) {
-      // TODO Resend OTP and redirect to otp-verification page
-      // throw new ApiError(403, "Account is not verified")
+      const otp = this.crypto_service.gen_numeric_otp()
+
+      await this.redis_service.set_otp(user.email, otp)
+
+      await this.notification_job_service.create({
+        idempotency_key: `otp-generation:${user.email}:${Date.now()}`,
+        channel: "email",
+        user_id: user.id,
+        priority: 100,
+        max_attempts: 5,
+        payload: {
+          to: user.email,
+          subject: "Your Verification Code",
+          html: `<h1>Verify Your Account</h1><p>Your one-time code is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+        },
+      })
+
+      throw new ApiError(403, "Account is not verified")
     }
 
     if (
@@ -86,6 +141,100 @@ export class UserService {
     const hashed_password = await this.crypto_service.hash_password(
       data.new_password
     )
+
+    const updated_user = await this.user_repository.update_password(
+      user.id,
+      hashed_password
+    )
+
+    return updated_user
+  }
+
+  async verify_otp({ email, input_otp }: TVerifyOtp) {
+    const user = await this.user_repository.find_by_email(email)
+
+    if (!user) {
+      throw new ApiError(404, "User not found")
+    }
+
+    const is_valid = await this.redis_service.verify_otp(email, input_otp)
+
+    if (!is_valid) {
+      throw new ApiError(400, "Invalid or expired OTP")
+    }
+
+    await this.user_repository.update_verification_status(user.id, true)
+
+    return { message: "Account verified successfully" }
+  }
+
+  async resend_verification_otp({ email }: TResendVerificationOtp) {
+    const user = await this.user_repository.find_by_email(email)
+
+    if (!user) {
+      throw new ApiError(404, "User not found")
+    }
+
+    const otp = this.crypto_service.gen_numeric_otp()
+    await this.redis_service.set_otp(user.email, otp)
+
+    await this.notification_job_service.create({
+      idempotency_key: `otp-generation:${user.email}:${Date.now()}`,
+      channel: "email",
+      user_id: user.id,
+      priority: 100,
+      max_attempts: 5,
+      payload: {
+        to: user.email,
+        subject: "Your Verification Code",
+        html: `<h1>Verify Your Account</h1><p>Your one-time code is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+      },
+    })
+
+    return { message: "Verification OTP resent successfully" }
+  }
+
+  async forgot_password({ email }: TForgotPassword) {
+    const user = await this.user_repository.find_by_email(email)
+
+    if (!user) {
+      throw new ApiError(404, "User not found")
+    }
+
+    const otp = this.crypto_service.gen_numeric_otp()
+    await this.redis_service.set_otp(user.email, otp)
+
+    await this.notification_job_service.create({
+      idempotency_key: `password-reset-otp:${user.email}:${Date.now()}`,
+      channel: "email",
+      user_id: user.id,
+      priority: 100,
+      max_attempts: 5,
+      payload: {
+        to: user.email,
+        subject: "Your Password Reset Code",
+        html: `<h1>Password Reset Request</h1><p>Your one-time code to reset your password is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
+      },
+    })
+
+    return { message: "Password reset OTP sent successfully" }
+  }
+
+  async reset_password({ email, input_otp, new_password }: TResetPassword) {
+    const user = await this.user_repository.find_by_email(email)
+
+    if (!user) {
+      throw new ApiError(404, "User not found")
+    }
+
+    const is_valid = await this.redis_service.verify_otp(email, input_otp)
+
+    if (!is_valid) {
+      throw new ApiError(400, "Invalid or expired OTP")
+    }
+
+    const hashed_password =
+      await this.crypto_service.hash_password(new_password)
 
     const updated_user = await this.user_repository.update_password(
       user.id,
