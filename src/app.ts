@@ -50,10 +50,12 @@ import { NotificationJobRouter } from "./routes/notification_job-route.js"
 import { EmailWorker } from "./workers/email-worker.js"
 import { QueueEvents } from "./queues/events.js"
 import { NotificationQueue } from "./queues/notification-queue.js"
+import { DeliveryLogsRouter } from "./routes/delivery-logs-route.js"
 
 const user_router = container.resolve(UserRouter)
 const api_key_router = container.resolve(ApiKeyRouter)
 const notification_job_router = container.resolve(NotificationJobRouter)
+const delivery_logs_router = container.resolve(DeliveryLogsRouter)
 
 container.resolve(NotificationQueue)
 container.resolve(EmailWorker)
@@ -63,6 +65,7 @@ app.use("/api/v1/health", health_router)
 app.use("/api/v1/user", user_router.router)
 app.use("/api/v1/api-key", api_key_router.router)
 app.use("/api/v1/notification-jobs", notification_job_router.router)
+app.use("/api/v1/delivery-logs", delivery_logs_router.router)
 
 import { error_handler } from "./middlewares/error_handler-middleware.js"
 
