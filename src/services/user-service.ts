@@ -1,13 +1,13 @@
 import { inject, injectable } from "tsyringe"
 
 import type {
-  TCreateUser,
-  TForgotPassword,
-  TResendVerificationOtp,
-  TResetPassword,
-  TSignInUser,
-  TUpdatePassword,
-  TVerifyOtp,
+  CreateUser,
+  ForgotPassword,
+  ResendVerificationOtp,
+  ResetPassword,
+  SignInUser,
+  UpdatePassword,
+  VerifyOtp,
 } from "../types/user-type.js"
 
 import { UserRepository } from "../repositories/user-repository.js"
@@ -28,7 +28,7 @@ export class UserService {
     private notification_job_service: NotificationJobService
   ) {}
 
-  async create_user(user_data: TCreateUser) {
+  async create_user(user_data: CreateUser) {
     const existing_user = await this.user_repository.find_by_email(
       user_data.email
     )
@@ -79,7 +79,7 @@ export class UserService {
     return created_user
   }
 
-  async sign_in(user_data: TSignInUser) {
+  async sign_in(user_data: SignInUser) {
     const user = await this.user_repository.find_by_email(user_data.email)
 
     if (!user) {
@@ -122,7 +122,7 @@ export class UserService {
     return { user, access_token, refresh_token }
   }
 
-  async update_password(data: TUpdatePassword) {
+  async update_password(data: UpdatePassword) {
     const user = await this.user_repository.find_by_id(data.id!)
 
     if (!user) {
@@ -150,7 +150,7 @@ export class UserService {
     return updated_user
   }
 
-  async verify_otp({ email, input_otp }: TVerifyOtp) {
+  async verify_otp({ email, input_otp }: VerifyOtp) {
     const user = await this.user_repository.find_by_email(email)
 
     if (!user) {
@@ -168,7 +168,7 @@ export class UserService {
     return { message: "Account verified successfully" }
   }
 
-  async resend_verification_otp({ email }: TResendVerificationOtp) {
+  async resend_verification_otp({ email }: ResendVerificationOtp) {
     const user = await this.user_repository.find_by_email(email)
 
     if (!user) {
@@ -194,7 +194,7 @@ export class UserService {
     return { message: "Verification OTP resent successfully" }
   }
 
-  async forgot_password({ email }: TForgotPassword) {
+  async forgot_password({ email }: ForgotPassword) {
     const user = await this.user_repository.find_by_email(email)
 
     if (!user) {
@@ -220,7 +220,7 @@ export class UserService {
     return { message: "Password reset OTP sent successfully" }
   }
 
-  async reset_password({ email, input_otp, new_password }: TResetPassword) {
+  async reset_password({ email, input_otp, new_password }: ResetPassword) {
     const user = await this.user_repository.find_by_email(email)
 
     if (!user) {

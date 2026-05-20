@@ -3,7 +3,7 @@ import { inject, injectable } from "tsyringe"
 import { Redis } from "ioredis"
 
 import { QUEUE_NAMES } from "./queue-names.js"
-import type { TNotificationJobResponse } from "../types/notification_job-type.js"
+import type { NotificationJobResponse } from "../types/notification_job-type.js"
 
 @injectable()
 export class NotificationQueue {
@@ -18,7 +18,7 @@ export class NotificationQueue {
   }
 
   async add_email_job(
-    data: Partial<TNotificationJobResponse>,
+    data: Partial<NotificationJobResponse>,
     opts: JobsOptions = {
       attempts: 3,
       backoff: {

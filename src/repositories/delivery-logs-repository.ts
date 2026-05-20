@@ -3,13 +3,13 @@ import { injectable } from "tsyringe"
 import { pool } from "../db/pool.js"
 
 import type {
-  TCreateDeliveryLog,
-  TDeliveryLogResponse,
+  CreateDeliveryLog,
+  DeliveryLogResponse,
 } from "../types/delivery-logs-type.js"
 
 @injectable()
 export class DeliveryLogsRepository {
-  async create(data: TCreateDeliveryLog): Promise<TDeliveryLogResponse> {
+  async create(data: CreateDeliveryLog): Promise<DeliveryLogResponse> {
     const query = `
       INSERT INTO delivery_logs (job_id, attempt, status, error, duration_ms, attempted_at)
       VALUES ($1, $2, $3, $4, $5, $6)
@@ -29,7 +29,7 @@ export class DeliveryLogsRepository {
     return result.rows[0]
   }
 
-  async get_logs_by_job_id(job_id: string): Promise<TDeliveryLogResponse[]> {
+  async get_logs_by_job_id(job_id: string): Promise<DeliveryLogResponse[]> {
     const query = `
       SELECT *
       FROM delivery_logs

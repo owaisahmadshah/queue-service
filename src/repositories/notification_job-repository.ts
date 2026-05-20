@@ -1,9 +1,9 @@
 import { injectable } from "tsyringe"
 
 import type {
-  TDBNotificationJob,
-  TNotificationJobResponse,
-  TNotificationJobStatus,
+  DBNotificationJob,
+  NotificationJobResponse,
+  NotificationJobStatus,
 } from "../types/notification_job-type.js"
 
 import { pool } from "../db/pool.js"
@@ -11,7 +11,7 @@ import { DEF_MAX_ATTEMPTS } from "../config/constants.js"
 
 @injectable()
 export class NotificationJobRepository {
-  async create(data: TDBNotificationJob): Promise<TNotificationJobResponse> {
+  async create(data: DBNotificationJob): Promise<NotificationJobResponse> {
     const query = `
       INSERT INTO notification_jobs (
         channel, user_id, payload, priority, status, 
@@ -40,7 +40,7 @@ export class NotificationJobRepository {
   async find_by_idempotency(
     user_id: string,
     key: string
-  ): Promise<TNotificationJobResponse | null> {
+  ): Promise<NotificationJobResponse | null> {
     const query = `
       SELECT * FROM notification_jobs 
       WHERE user_id = $1 AND idempotency_key = $2
@@ -52,8 +52,8 @@ export class NotificationJobRepository {
 
   async update_status(
     id: string,
-    status: TNotificationJobStatus
-  ): Promise<TNotificationJobResponse | null> {
+    status: NotificationJobStatus
+  ): Promise<NotificationJobResponse | null> {
     const query = `
       UPDATE notification_jobs
       SET status = $1, updated_at = NOW()
@@ -66,7 +66,7 @@ export class NotificationJobRepository {
 
   async increment_attempts(
     id: string
-  ): Promise<TNotificationJobResponse | null> {
+  ): Promise<NotificationJobResponse | null> {
     const query = `
       UPDATE notification_jobs
       SET attempts = attempts + 1, 
@@ -83,7 +83,7 @@ export class NotificationJobRepository {
 
   async get_by_idempotency(
     key: string
-  ): Promise<TNotificationJobResponse | null> {
+  ): Promise<NotificationJobResponse | null> {
     const query = `
       SELECT * FROM notification_jobs
       WHERE idempotency_key = $1
@@ -93,7 +93,7 @@ export class NotificationJobRepository {
     return rows[0] || null
   }
 
-  async get_by_id(id: string): Promise<TNotificationJobResponse | null> {
+  async get_by_id(id: string): Promise<NotificationJobResponse | null> {
     const query = `
       SELECT * FROM notification_jobs
       WHERE id = $1

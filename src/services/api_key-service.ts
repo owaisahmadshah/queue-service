@@ -2,7 +2,7 @@ import { inject, injectable } from "tsyringe"
 
 import { ApiKeyRepository } from "../repositories/api_key-repository.js"
 import { ApiError } from "../utils/api-error.js"
-import type { TCreateApiKey, TRevokeApiKey } from "../types/api_key-type.js"
+import type { CreateApiKey, RevokeApiKey } from "../types/api_key-type.js"
 import { CryptoService } from "./crypto-service.js"
 
 @injectable()
@@ -14,7 +14,7 @@ export class ApiKeyService {
     @inject(CryptoService) private crypto_service: CryptoService
   ) {}
 
-  async create({ name, user_id }: TCreateApiKey) {
+  async create({ name, user_id }: CreateApiKey) {
     const { key_hash, key_preview, raw_key } =
       this.crypto_service.generate_api_key(this.PREFIX)
 
@@ -29,7 +29,7 @@ export class ApiKeyService {
     return keys.rows
   }
 
-  async revoke_key({ key_id, user_id }: TRevokeApiKey) {
+  async revoke_key({ key_id, user_id }: RevokeApiKey) {
     const revoked_key = await this.api_key_repository.revoke_key(
       key_id!,
       user_id!

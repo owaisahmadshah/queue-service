@@ -1,4 +1,5 @@
 import z from "zod"
+import type { CursorPaginatedResponse } from "./cursor-pag-type.js"
 
 export const channel_schema = z.enum(["email", "webhook", "in_app"])
 export const notification_job_status_schema = z.enum([
@@ -22,29 +23,32 @@ export const create_notification_job_schema = z.object({
   max_attempts: z.number().int().optional(),
 })
 
-export type TNotificationJobChannel = z.infer<typeof channel_schema>
-export type TNotificationJobStatus = z.infer<
+export type NotificationJobChannel = z.infer<typeof channel_schema>
+export type NotificationJobStatus = z.infer<
   typeof notification_job_status_schema
 >
 
 // This is what the API receives
-export type TCreateNotificationJob = z.infer<
+export type CreateNotificationJob = z.infer<
   typeof create_notification_job_schema
 >
 
 // This is what goes into your Repository methods
-export type TDBNotificationJob = Omit<TCreateNotificationJob, "user_id"> & {
+export type DBNotificationJob = Omit<CreateNotificationJob, "user_id"> & {
   request_hash: string
   user_id: string // Required in DB
 }
 
-export type TNotificationJobResponse = TDBNotificationJob & {
+export interface NotificationJobResponse extends DBNotificationJob {
   id: string
   attempts: number
   last_attempted_at: Date | null
   created_at: Date
   updated_at: Date
 }
+
+export type NotificationJobListWithCursorBasedPaginationResponse =
+  CursorPaginatedResponse<NotificationJobResponse>
 
 // For Api
 export const create_notification_job_request_schema = z.object({

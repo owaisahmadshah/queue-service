@@ -1,4 +1,4 @@
-export type TIdempotencyPayload = {
+export interface IdempotencyPayload {
   channel: string
   payload: Record<string, any>
   priority: number

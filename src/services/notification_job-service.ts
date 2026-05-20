@@ -1,9 +1,9 @@
 import { inject, injectable } from "tsyringe"
 
 import type {
-  TCreateNotificationJob,
-  TNotificationJobResponse,
-  TNotificationJobStatus,
+  CreateNotificationJob,
+  NotificationJobResponse,
+  NotificationJobStatus,
 } from "../types/notification_job-type.js"
 
 import { NotificationJobRepository } from "../repositories/notification_job-repository.js"
@@ -24,8 +24,8 @@ export class NotificationJobService {
   ) {}
 
   async create(
-    data: Omit<TCreateNotificationJob, "status">
-  ): Promise<TNotificationJobResponse> {
+    data: Omit<CreateNotificationJob, "status">
+  ): Promise<NotificationJobResponse> {
     // If someone intentionally want to add two exact same jobs it will return the existing job
     // Fix it
     const current_request_hash =
@@ -60,7 +60,7 @@ export class NotificationJobService {
       status: "pending",
     })
 
-    const payload: Partial<TNotificationJobResponse> = {
+    const payload: Partial<NotificationJobResponse> = {
       id: created_job.id,
       channel: created_job.channel,
       payload: created_job.payload,
@@ -83,7 +83,7 @@ export class NotificationJobService {
     return created_job
   }
 
-  async update_status(id: string, status: TNotificationJobStatus) {
+  async update_status(id: string, status: NotificationJobStatus) {
     const updated_notification_job =
       await this.notification_job_repository.update_status(id, status)
 
@@ -105,14 +105,14 @@ export class NotificationJobService {
     return incremented_job
   }
 
-  async get_by_id(id: string): Promise<TNotificationJobResponse | null> {
+  async get_by_id(id: string): Promise<NotificationJobResponse | null> {
     const job = await this.notification_job_repository.get_by_id(id)
     return job
   }
 
   async get_by_idempotency(
     key: string
-  ): Promise<TNotificationJobResponse | null> {
+  ): Promise<NotificationJobResponse | null> {
     const job = await this.notification_job_repository.get_by_idempotency(key)
 
     return job

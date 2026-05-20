@@ -38,17 +38,17 @@ export const verify_otp_schema = z.object({
   input_otp: z.string().min(6, "OTP must contain at least 6 characters"),
 })
 
-export type TCreateUser = z.infer<typeof create_user_schema>
-export type TSignInUser = z.infer<typeof sign_user_schema>
-export type TUpdatePassword = z.infer<typeof update_password_schema>
-export type TResetPassword = z.infer<typeof reset_password_schema>
-export type TForgotPassword = z.infer<typeof forgot_password_schema>
-export type TResendVerificationOtp = z.infer<
+export type CreateUser = z.infer<typeof create_user_schema>
+export type SignInUser = z.infer<typeof sign_user_schema>
+export type UpdatePassword = z.infer<typeof update_password_schema>
+export type ResetPassword = z.infer<typeof reset_password_schema>
+export type ForgotPassword = z.infer<typeof forgot_password_schema>
+export type ResendVerificationOtp = z.infer<
   typeof resend_verification_otp_schema
 >
-export type TVerifyOtp = z.infer<typeof verify_otp_schema>
+export type VerifyOtp = z.infer<typeof verify_otp_schema>
 
-export type TUser = {
+export interface User {
   id: string
   email: string
   created_at: string

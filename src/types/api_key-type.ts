@@ -13,8 +13,8 @@ export const revoke_api_key_schema = z.object({
   key_id: z.string(),
 })
 
-export type TCreateApiKey = z.infer<typeof create_api_key_schema>
-export type TRevokeApiKey = z.infer<typeof revoke_api_key_schema>
+export type CreateApiKey = z.infer<typeof create_api_key_schema>
+export type RevokeApiKey = z.infer<typeof revoke_api_key_schema>
 
 export const create_api_key_req_schema = z.object({
   body: create_api_key_schema,

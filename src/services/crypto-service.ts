@@ -1,7 +1,7 @@
 import { injectable } from "tsyringe"
 import bcrypt from "bcrypt"
 import crypto from "node:crypto"
-import type { TIdempotencyPayload } from "../types/idempotency_payload-type.js"
+import type { IdempotencyPayload } from "../types/idempotency_payload-type.js"
 
 @injectable()
 export class CryptoService {
@@ -27,7 +27,7 @@ export class CryptoService {
     return crypto.createHash("sha256").update(raw_key).digest("hex")
   }
 
-  gen_idempotency_key_fingerprint(data: TIdempotencyPayload): string {
+  gen_idempotency_key_fingerprint(data: IdempotencyPayload): string {
     const ordered = Object.keys(data)
       .sort()
       .reduce((obj: any, key: string) => {
