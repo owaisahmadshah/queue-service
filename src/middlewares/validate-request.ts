@@ -11,6 +11,7 @@ export const validate_request = (schema: ZodObject) => {
         query: req.query,
         params: req.params,
       })
+
       return next()
     } catch (error) {
       if (error instanceof ZodError) {
@@ -19,11 +20,10 @@ export const validate_request = (schema: ZodObject) => {
           message: issue.message,
         }))
 
-        throw new ApiError(400, "Validation failed.", validation_errors)
+        return next(new ApiError(400, "Validation failed.", validation_errors))
       }
 
-      next(error)
-      return
+      return next(error)
     }
   }
 }

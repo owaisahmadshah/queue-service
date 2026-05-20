@@ -1,4 +1,5 @@
 import z from "zod"
+
 import type { CursorPaginatedResponse } from "./cursor-pag-type.js"
 
 export const channel_schema = z.enum(["email", "webhook", "in_app"])
@@ -47,8 +48,10 @@ export interface NotificationJobResponse extends DBNotificationJob {
   updated_at: Date
 }
 
-export type NotificationJobListWithCursorBasedPaginationResponse =
-  CursorPaginatedResponse<NotificationJobResponse>
+export type PaginatedNotificationJobs = CursorPaginatedResponse<
+  NotificationJobResponse,
+  string
+>
 
 // For Api
 export const create_notification_job_request_schema = z.object({

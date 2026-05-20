@@ -1,5 +1,6 @@
 import { inject, injectable } from "tsyringe"
 import { DeliveryLogsRepository } from "../repositories/delivery-logs-repository.js"
+import type { PaginatedDeliveryLogs } from "../types/delivery-logs-type.js"
 
 @injectable()
 export class DeliveryLogsService {
@@ -12,7 +13,30 @@ export class DeliveryLogsService {
     return await this.deliver_log_repository.create(data)
   }
 
-  async get_logs_by_job_id(job_id: string) {
-    return await this.deliver_log_repository.get_logs_by_job_id(job_id)
+  async get_logs_by_job_id(
+    job_id: string,
+    limit: number = 10,
+    cursor: { attempted_at: number; id: string } | null
+  ): Promise<PaginatedDeliveryLogs> {
+    const logs = await this.deliver_log_repository.get_logs_by_job_id(
+      job_id,
+      limit,
+      cursor
+    )
+
+    const has_more = logs.length > limit
+
+    const sliced_logs = has_more ? logs.slice(0, limit) : logs
+
+    const next_cursor =
+      has_more && sliced_logs.length > 0
+        ? { attempt: sliced_logs.at(-1)!.attempt, id: sliced_logs.at(-1)!.id }
+        : null
+
+    return {
+      data: sliced_logs,
+      next_cursor,
+      has_more,
+    }
   }
 }

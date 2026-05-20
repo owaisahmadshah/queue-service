@@ -29,14 +29,29 @@ export class DeliveryLogsRepository {
     return result.rows[0]
   }
 
-  async get_logs_by_job_id(job_id: string): Promise<DeliveryLogResponse[]> {
-    const query = `
-      SELECT *
+  async get_logs_by_job_id(
+    job_id: string,
+    limit: number = 10,
+    cursor: { attempted_at: number; id: string } | null
+  ): Promise<DeliveryLogResponse[]> {
+    let query = `
+      SELECT id, job_id, attempt, status, error, duration_ms, attempted_at
       FROM delivery_logs
       WHERE job_id = $1
-      ORDER BY attempted_at DESC
     `
-    const values = [job_id]
+    const values: any[] = [job_id]
+
+    if (cursor) {
+      query += ` AND (attempted_at < $2 OR (attempted_at = $2 AND id < $3)) `
+      values.push(cursor.attempted_at, cursor.id)
+    }
+
+    query += `
+      ORDER BY attempted_at DESC, id DESC
+      LIMIT $${values.length + 1}
+    `
+
+    values.push(limit + 1)
 
     const result = await pool.query(query, values)
 
