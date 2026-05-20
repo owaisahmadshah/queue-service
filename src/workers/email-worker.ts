@@ -5,6 +5,7 @@ import { NotificationJobService } from "../services/notification_job-service.js"
 import { redis_connection } from "../config/redis.js"
 import { QUEUE_NAMES } from "../queues/queue-names.js"
 import { DeliveryLogsService } from "../services/delivery-logs-service.js"
+import { EmailService } from "../services/email-service.js"
 
 @injectable()
 export class EmailWorker {
@@ -14,7 +15,9 @@ export class EmailWorker {
     @inject(NotificationJobService)
     private notification_job_service: NotificationJobService,
     @inject(DeliveryLogsService)
-    private delivery_logs_service: DeliveryLogsService
+    private delivery_logs_service: DeliveryLogsService,
+    @inject(EmailService)
+    private email_service: EmailService
   ) {
     this.worker = new Worker(
       QUEUE_NAMES.EMAIL,
@@ -34,27 +37,35 @@ export class EmailWorker {
         await this.notification_job_service.update_status(job_id, "processing")
         await this.notification_job_service.increment_attempts(job_id)
 
+        const start_time = Date.now()
+
         try {
-          // TODO handle email sending logic here, e.g., using nodemailer or any email service provider SDK
+          await this.email_service.send_email(
+            job.data.payload.to,
+            job.data.payload.subject,
+            job.data.payload.html,
+            job.data.payload.from
+          )
 
           this.notification_job_service.update_status(job_id, "completed")
           await this.delivery_logs_service.create_log({
             job_id,
-            attempt: job.attemptsMade,
+            attempt: job.attemptsMade + 1,
             status: "completed",
-            duration_ms: 0,
+            duration_ms: Date.now() - start_time,
             attempted_at: new Date(),
           })
         } catch (error) {
           this.notification_job_service.update_status(job_id, "failed")
           await this.delivery_logs_service.create_log({
             job_id,
-            attempt: job.attemptsMade,
+            attempt: job.attemptsMade + 1,
             status: "failed",
-            error: (error as Error).message,
-            duration_ms: 0,
+            error: error instanceof Error ? error.message : "Unknown error",
+            duration_ms: Date.now() - start_time,
             attempted_at: new Date(),
           })
+
           throw error
         }
       },
