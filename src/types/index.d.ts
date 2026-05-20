@@ -5,6 +5,10 @@ declare global {
         id: string
         email: string
       }
+      api_key_metadata?: {
+        id: string
+        user_id: string
+      }
     }
   }
 }

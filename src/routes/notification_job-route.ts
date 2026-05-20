@@ -5,6 +5,8 @@ import { NotificationJobController } from "../controllers/notification_job-contr
 import { validate_request } from "../middlewares/validate-request.js"
 import { create_notification_job_request_schema } from "../types/notification_job-type.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
+import { ApiKeyMiddleware } from "../middlewares/api_key-middleware.js"
 
 @injectable()
 export class NotificationJobRouter {
@@ -14,7 +16,11 @@ export class NotificationJobRouter {
     @inject(NotificationJobController)
     private notification_job_controller: NotificationJobController,
     @inject(AuthMiddleware)
-    private auth_middleware: AuthMiddleware
+    private auth_middleware: AuthMiddleware,
+    @inject(RateLimiterMiddleware)
+    private rate_limiter_middleware: RateLimiterMiddleware,
+    @inject(ApiKeyMiddleware)
+    private api_key_middleware: ApiKeyMiddleware
   ) {
     this.router = Router()
     this.initialize()
@@ -23,6 +29,8 @@ export class NotificationJobRouter {
   private initialize() {
     this.router.post(
       "/notify",
+      this.api_key_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
       validate_request(create_notification_job_request_schema),
       this.notification_job_controller.create
     )
@@ -30,12 +38,14 @@ export class NotificationJobRouter {
     this.router.get(
       "/:id",
       this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
       this.notification_job_controller.get_job_by_id
     )
 
     this.router.get(
       "/",
       this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
       this.notification_job_controller.get_all_jobs
     )
   }

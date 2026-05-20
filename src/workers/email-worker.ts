@@ -1,15 +1,15 @@
 import { Job, Worker } from "bullmq"
 import { inject, injectable } from "tsyringe"
+import { Redis } from "ioredis"
 
 import { NotificationJobService } from "../services/notification_job-service.js"
-import { redis_connection } from "../config/redis.js"
 import { QUEUE_NAMES } from "../queues/queue-names.js"
 import { DeliveryLogsService } from "../services/delivery-logs-service.js"
 import { EmailService } from "../services/email-service.js"
 
 @injectable()
 export class EmailWorker {
-  public worker: Worker
+  private worker: Worker
 
   constructor(
     @inject(NotificationJobService)
@@ -17,7 +17,9 @@ export class EmailWorker {
     @inject(DeliveryLogsService)
     private delivery_logs_service: DeliveryLogsService,
     @inject(EmailService)
-    private email_service: EmailService
+    private email_service: EmailService,
+    @inject("RedisClient")
+    private redis_connection: Redis
   ) {
     this.worker = new Worker(
       QUEUE_NAMES.EMAIL,
@@ -70,7 +72,7 @@ export class EmailWorker {
         }
       },
       {
-        connection: redis_connection,
+        connection: this.redis_connection,
       }
     )
   }

@@ -2,6 +2,7 @@ import { Router } from "express"
 import { inject, injectable } from "tsyringe"
 import { DeliveryLogsController } from "../controllers/delivery-logs-controller.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
 
 @injectable()
 export class DeliveryLogsRouter {
@@ -11,7 +12,9 @@ export class DeliveryLogsRouter {
     @inject(DeliveryLogsController)
     private delivery_log_controller: DeliveryLogsController,
     @inject(AuthMiddleware)
-    private auth_middleware: AuthMiddleware
+    private auth_middleware: AuthMiddleware,
+    @inject(RateLimiterMiddleware)
+    private rate_limiter_middleware: RateLimiterMiddleware
   ) {
     this.router = Router()
     this.initialize_routes()
@@ -21,6 +24,7 @@ export class DeliveryLogsRouter {
     this.router.get(
       "/job/:job_id/logs",
       this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
       this.delivery_log_controller.get_logs_by_job_id
     )
   }

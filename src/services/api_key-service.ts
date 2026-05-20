@@ -54,6 +54,6 @@ export class ApiKeyService {
 
     this.api_key_repository.update_last_used(incoming_hash).catch(console.error)
 
-    return key_data.user_id
+    return key_data
   }
 }

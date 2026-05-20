@@ -1,17 +1,19 @@
 import { Queue, type JobsOptions, type QueueOptions } from "bullmq"
-import { injectable } from "tsyringe"
+import { inject, injectable } from "tsyringe"
+import { Redis } from "ioredis"
 
-import { redis_connection } from "../config/redis.js"
 import { QUEUE_NAMES } from "./queue-names.js"
 import type { TNotificationJobResponse } from "../types/notification_job-type.js"
 
 @injectable()
 export class NotificationQueue {
-  public email_queue: Queue
-
-  constructor() {
+  private email_queue: Queue
+  constructor(
+    @inject("RedisClient")
+    private redis_connection: Redis
+  ) {
     this.email_queue = new Queue(QUEUE_NAMES.EMAIL, {
-      connection: redis_connection,
+      connection: this.redis_connection,
     })
   }
 
