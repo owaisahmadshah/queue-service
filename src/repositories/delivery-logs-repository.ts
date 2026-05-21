@@ -32,7 +32,7 @@ export class DeliveryLogsRepository {
   async get_logs_by_job_id(
     job_id: string,
     limit: number = 10,
-    cursor: { attempted_at: number; id: string } | null
+    cursor: { attempted_at: string; id: string } | null
   ): Promise<DeliveryLogResponse[]> {
     let query = `
       SELECT id, job_id, attempt, status, error, duration_ms, attempted_at
@@ -43,7 +43,7 @@ export class DeliveryLogsRepository {
 
     if (cursor) {
       query += ` AND (attempted_at < $2 OR (attempted_at = $2 AND id < $3)) `
-      values.push(cursor.attempted_at, cursor.id)
+      values.push(new Date(cursor.attempted_at), cursor.id)
     }
 
     query += `

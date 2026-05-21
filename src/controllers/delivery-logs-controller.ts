@@ -15,30 +15,9 @@ export class DeliveryLogsController {
   ) {}
 
   get_logs_by_job_id = async_handler(async (req: Request, res: Response) => {
-    const { job_id } = req.params
+    const job_id = req.params.job_id as string
 
-    if (!job_id) {
-      throw new ApiError(400, "Job ID is required")
-    }
-
-    const raw_limit = req.query.limit
-    const raw_cursor = req.query.cursor as string | undefined | null
-
-    const limit = typeof raw_limit === "string" ? parseInt(raw_limit, 10) : 10
-
-    let cursor: { attempted_at: number; id: string } | null = null
-
-    if (raw_cursor && raw_cursor !== "null" && raw_cursor !== "undefined") {
-      try {
-        const parsed = JSON.parse(raw_cursor)
-        cursor = {
-          attempted_at: Number(parsed.attempted_at),
-          id: String(parsed.id),
-        }
-      } catch (e) {
-        cursor = null
-      }
-    }
+    const { limit, cursor } = req.validated!.query as DeliveryLogLogPagination
 
     const logs = await this.deliveryLogsService.get_logs_by_job_id(
       job_id as string,

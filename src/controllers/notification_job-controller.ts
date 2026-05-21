@@ -5,6 +5,10 @@ import { NotificationJobService } from "../services/notification_job-service.js"
 import { async_handler } from "../utils/async-handler.js"
 import { ApiResponse } from "../utils/api-response.js"
 import { ApiError } from "../utils/api-error.js"
+import type {
+  CreateNotificationJob,
+  NoficationJobRequestPagination,
+} from "../types/notification_job-type.js"
 
 @injectable()
 export class NotificationJobController {
@@ -14,9 +18,10 @@ export class NotificationJobController {
   ) {}
 
   create = async_handler(async (req: Request, res: Response) => {
-    const notification_job = await this.notification_job_service.create(
-      req.body
-    )
+    const notification_job = await this.notification_job_service.create({
+      ...(req.validated!.body as Omit<CreateNotificationJob, "status">),
+      user_id: req.api_key_metadata?.user_id,
+    })
     return res.status(201).json(new ApiResponse(201, notification_job))
   })
 
@@ -33,7 +38,25 @@ export class NotificationJobController {
   })
 
   get_all_jobs = async_handler(async (req: Request, res: Response) => {
-    // This method is not implemented in the service/repository, but you can easily add it if needed
-    return res.status(200).json(new ApiResponse(200, []))
+    const user_id = req.user!.id
+    const { limit, cursor } = req.validated!
+      .query as NoficationJobRequestPagination
+
+    const jobs =
+      await this.notification_job_service.get_paginated_jobs_by_user_id(
+        user_id,
+        limit,
+        cursor
+      )
+
+    return res.status(200).json(new ApiResponse(200, jobs))
+  })
+
+  delete_job = async_handler(async (req: Request, res: Response) => {
+    const job_id = req.params.id as string
+
+    await this.notification_job_service.delete_job(job_id)
+
+    return res.status(204).end()
   })
 }

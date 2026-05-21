@@ -2,7 +2,7 @@ import z from "zod"
 
 import type { CursorPaginatedResponse } from "./cursor-pag-type.js"
 
-export const channel_schema = z.enum(["email", "webhook", "in_app"])
+export const channel_schema = z.enum(["email", "webhook"])
 export const notification_job_status_schema = z.enum([
   "pending",
   "processing",
@@ -24,6 +24,35 @@ export const create_notification_job_schema = z.object({
   max_attempts: z.number().int().optional(),
 })
 
+export const notification_jobs_pagination_schema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+
+  cursor: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((val) => {
+      if (!val || val === "undefined" || val === "null") return null
+
+      try {
+        const parsed = JSON.parse(val)
+
+        return z
+          .object({
+            created_at: z.string().datetime(), // ISO date string
+            id: z.string().uuid(),
+          })
+          .parse(parsed)
+      } catch {
+        return null
+      }
+    }),
+})
+
+export const get_notification_jobs_request_schema = z.object({
+  query: notification_jobs_pagination_schema,
+})
+
 export type NotificationJobChannel = z.infer<typeof channel_schema>
 export type NotificationJobStatus = z.infer<
   typeof notification_job_status_schema
@@ -40,6 +69,10 @@ export type DBNotificationJob = Omit<CreateNotificationJob, "user_id"> & {
   user_id: string // Required in DB
 }
 
+export type NoficationJobRequestPagination = z.infer<
+  typeof notification_jobs_pagination_schema
+>
+
 export interface NotificationJobResponse extends DBNotificationJob {
   id: string
   attempts: number
@@ -50,7 +83,7 @@ export interface NotificationJobResponse extends DBNotificationJob {
 
 export type PaginatedNotificationJobs = CursorPaginatedResponse<
   NotificationJobResponse,
-  string
+  { created_at: string | null; id: string }
 >
 
 // For Api

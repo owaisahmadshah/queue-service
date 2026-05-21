@@ -3,7 +3,10 @@ import { inject, injectable } from "tsyringe"
 
 import { NotificationJobController } from "../controllers/notification_job-controller.js"
 import { validate_request } from "../middlewares/validate-request.js"
-import { create_notification_job_request_schema } from "../types/notification_job-type.js"
+import {
+  create_notification_job_request_schema,
+  get_notification_jobs_request_schema,
+} from "../types/notification_job-type.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
 import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
 import { ApiKeyMiddleware } from "../middlewares/api_key-middleware.js"
@@ -36,17 +39,25 @@ export class NotificationJobRouter {
     )
 
     this.router.get(
+      "/",
+      this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
+      validate_request(get_notification_jobs_request_schema),
+      this.notification_job_controller.get_all_jobs
+    )
+
+    this.router.get(
       "/:id",
       this.auth_middleware.handle,
       this.rate_limiter_middleware.rate_limiter,
       this.notification_job_controller.get_job_by_id
     )
 
-    this.router.get(
-      "/",
+    this.router.delete(
+      "/:id",
       this.auth_middleware.handle,
       this.rate_limiter_middleware.rate_limiter,
-      this.notification_job_controller.get_all_jobs
+      this.notification_job_controller.delete_job
     )
   }
 }

@@ -29,4 +29,20 @@ export class NotificationQueue {
   ) {
     return await this.email_queue.add(QUEUE_NAMES.EMAIL, data, opts)
   }
+
+  async remove_email_job(id: string) {
+    const job = await this.email_queue.getJob(id)
+
+    if (!job) {
+      return
+    }
+
+    const is_active = await job.isActive()
+
+    if (is_active) {
+      throw new Error("Cannot delete a job that is currently processing")
+    }
+
+    await job.remove()
+  }
 }

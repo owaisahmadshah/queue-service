@@ -9,6 +9,11 @@ declare global {
         id: string
         user_id: string
       }
+      validated?: {
+        body?: unknown
+        query?: unknown
+        params?: unknown
+      }
     }
   }
 }

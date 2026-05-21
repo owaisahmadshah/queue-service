@@ -16,7 +16,7 @@ export class DeliveryLogsService {
   async get_logs_by_job_id(
     job_id: string,
     limit: number = 10,
-    cursor: { attempted_at: number; id: string } | null
+    cursor: { attempted_at: string; id: string } | null
   ): Promise<PaginatedDeliveryLogs> {
     const logs = await this.deliver_log_repository.get_logs_by_job_id(
       job_id,

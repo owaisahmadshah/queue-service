@@ -101,4 +101,46 @@ export class NotificationJobRepository {
     const { rows } = await pool.query(query, [id])
     return rows[0] || null
   }
+
+  async get_paginated_jobs_by_user_id(
+    user_id: string,
+    limit: number,
+    cursor?: { created_at: string; id: string } | null
+  ): Promise<NotificationJobResponse[]> {
+    let query = `
+      SELECT * FROM notification_jobs
+      WHERE user_id = $1
+      `
+    const values: any[] = [user_id]
+
+    if (cursor) {
+      query += ` AND (created_at < $2 OR (created_at = $2 AND id < $3)) `
+      values.push(new Date(cursor.created_at), cursor.id)
+    }
+
+    query += `
+      ORDER BY created_at DESC, id DESC
+      LIMIT $${values.length + 1}
+    `
+
+    values.push(limit + 1)
+
+    const result = await pool.query(query, values)
+
+    return result.rows
+  }
+
+  async delete_job(id: string) {
+    const query = `
+      DELETE FROM notification_jobs
+      WHERE id = $1
+      RETURNING *
+    `
+
+    const { rows } = await pool.query(query, [id])
+
+    const job = rows[0]
+
+    return job || null
+  }
 }

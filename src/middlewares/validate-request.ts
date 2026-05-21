@@ -6,11 +6,17 @@ import { ApiError } from "../utils/api-error.js"
 export const validate_request = (schema: ZodObject) => {
   return async (req: Request, _: Response, next: NextFunction) => {
     try {
-      await schema.parseAsync({
+      const validated_data = await schema.parseAsync({
         body: req.body,
         query: req.query,
         params: req.params,
       })
+
+      req.validated = {
+        body: validated_data.body,
+        query: validated_data.query,
+        params: validated_data.params,
+      }
 
       return next()
     } catch (error) {

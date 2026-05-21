@@ -4,6 +4,7 @@ import type {
   CreateNotificationJob,
   NotificationJobResponse,
   NotificationJobStatus,
+  PaginatedNotificationJobs,
 } from "../types/notification_job-type.js"
 
 import { NotificationJobRepository } from "../repositories/notification_job-repository.js"
@@ -77,7 +78,7 @@ export class NotificationJobService {
     }
 
     if (created_job.channel === "email") {
-      this.notification_queue.add_email_job(payload, job_options)
+      await this.notification_queue.add_email_job(payload, job_options)
     }
 
     return created_job
@@ -116,5 +117,64 @@ export class NotificationJobService {
     const job = await this.notification_job_repository.get_by_idempotency(key)
 
     return job
+  }
+
+  async get_paginated_jobs_by_user_id(
+    user_id: string,
+    limit: number,
+    cursor?: { created_at: string; id: string } | null
+  ): Promise<PaginatedNotificationJobs> {
+    const jobs =
+      await this.notification_job_repository.get_paginated_jobs_by_user_id(
+        user_id,
+        limit,
+        cursor
+      )
+
+    const has_more = jobs.length > limit
+
+    const sliced_jobs = has_more ? jobs.slice(0, limit) : jobs
+
+    const next_cursor =
+      has_more && sliced_jobs.length > 0
+        ? {
+            created_at: sliced_jobs.at(-1)!.created_at.toISOString(),
+            id: sliced_jobs.at(-1)!.id,
+          }
+        : null
+
+    return {
+      data: sliced_jobs,
+      has_more,
+      next_cursor,
+    }
+  }
+
+  async delete_job(id: string) {
+    const job = await this.notification_job_repository.get_by_id(id)
+
+    if (!job) {
+      throw new ApiError(404, "Job not found")
+    }
+
+    if (job.status === "processing") {
+      throw new ApiError(
+        400,
+        "Cannot delete a job that is currently processing"
+      )
+    }
+
+    try {
+      if (job.channel === "email") {
+        await this.notification_queue.remove_email_job(id)
+      }
+
+      await this.notification_job_repository.delete_job(id)
+    } catch (error) {
+      throw new ApiError(
+        400,
+        "Cannot delete a job that is currently processing"
+      )
+    }
   }
 }

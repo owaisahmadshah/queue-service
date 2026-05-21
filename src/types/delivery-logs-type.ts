@@ -4,12 +4,7 @@ import type { CursorPaginatedResponse } from "./cursor-pag-type.js"
 import type { NotificationJobStatus } from "./notification_job-type.js"
 
 export const delivery_log_pagination_schema = z.object({
-  limit: z
-    .preprocess(
-      (val) => (typeof val === "string" ? parseInt(val, 10) : val),
-      z.number().int()
-    )
-    .default(10),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
 
   cursor: z
     .string()
@@ -23,7 +18,7 @@ export const delivery_log_pagination_schema = z.object({
 
         return z
           .object({
-            attempted_at: z.number().int(),
+            attempted_at: z.string().datetime(),
             id: z.string().uuid(),
           })
           .parse(parsed)
