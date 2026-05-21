@@ -27,4 +27,12 @@ export class DeliveryLogsController {
 
     return res.status(200).json(new ApiResponse(200, logs))
   })
+
+  get_logs_by_id = async_handler(async (req: Request, res: Response) => {
+    const id = req.params.id as string
+
+    const log = await this.deliveryLogsService.get_log_by_id(id)
+
+    return res.status(200).json(new ApiResponse(200, log))
+  })
 }

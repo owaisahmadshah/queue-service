@@ -31,5 +31,12 @@ export class DeliveryLogsRouter {
       validate_request(delivery_log_pagination_request_schema),
       this.delivery_log_controller.get_logs_by_job_id
     )
+
+    this.router.get(
+      "/:id",
+      this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
+      this.delivery_log_controller.get_logs_by_id
+    )
   }
 }

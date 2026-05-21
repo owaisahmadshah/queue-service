@@ -39,4 +39,8 @@ export class DeliveryLogsService {
       has_more,
     }
   }
+
+  async get_log_by_id(id: string) {
+    return await this.deliver_log_repository.get_log_by_id(id)
+  }
 }

@@ -57,4 +57,17 @@ export class DeliveryLogsRepository {
 
     return result.rows
   }
+
+  async get_log_by_id(id: string): Promise<DeliveryLogResponse | null> {
+    const query = `
+      SELECT id, job_id, attempt, status, error, duration_ms, attempted_at
+      FROM delivery_logs
+      WHERE id = $1
+    `
+    const values = [id]
+
+    const result = await pool.query(query, values)
+
+    return result.rows[0] || null
+  }
 }
