@@ -263,4 +263,8 @@ export class UserService {
 
     return { refresh_token, access_token }
   }
+
+  async delete_account(user_id: string) {
+    await this.user_repository.delete_user(user_id)
+  }
 }

@@ -1,6 +1,8 @@
 import { injectable } from "tsyringe"
+import type { PoolClient } from "pg"
 
 import { pool } from "../db/pool.js"
+import type { DeadLetterLogResponse } from "../types/dead-letter-logs-types.js"
 
 import type {
   CreateDeliveryLog,
@@ -65,9 +67,34 @@ export class DeliveryLogsRepository {
       WHERE id = $1
     `
     const values = [id]
-
     const result = await pool.query(query, values)
 
     return result.rows[0] || null
+  }
+
+  async delete_logs_by_job_id(job_id: string, tx?: PoolClient): Promise<void> {
+    const query = `
+      DELETE FROM delivery_logs
+      WHERE job_id = $1
+    `
+
+    const executor = tx || pool
+    await executor.query(query, [job_id])
+  }
+
+  async delete_log_by_id(
+    id: string,
+    tx?: PoolClient
+  ): Promise<DeadLetterLogResponse | null> {
+    const query = `
+      DELETE FROM dead_letter_logs
+      WHERE id = $1
+      RETURNING *
+    `
+
+    const executor = tx || pool
+    const results = await executor.query(query, [id])
+
+    return results.rows[0] || null
   }
 }

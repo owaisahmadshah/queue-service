@@ -87,5 +87,19 @@ export class UserRouter {
       validate_request(reset_password_request_schema),
       this.user_controller.reset_password
     )
+
+    this.router.delete(
+      "/sign-out",
+      this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
+      this.user_controller.sign_out
+    )
+
+    this.router.delete(
+      "/",
+      this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
+      this.user_controller.delete_account
+    )
   }
 }

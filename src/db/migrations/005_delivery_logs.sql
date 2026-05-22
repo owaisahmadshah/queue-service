@@ -8,5 +8,4 @@ CREATE TABLE IF NOT EXISTS delivery_logs (
   attempted_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_delivery_logs_stable_pagination 
-ON delivery_logs (job_id, attempt DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_delivery_logs_stable_pagination ON delivery_logs (job_id, attempt DESC, id DESC);

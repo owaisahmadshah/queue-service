@@ -7,3 +7,5 @@ CREATE TABLE IF NOT EXISTS dead_letter_logs (
   final_error TEXT NOT NULL,
   died_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_dead_letter_logs_original_job_id ON dead_letter_logs(original_job_id);

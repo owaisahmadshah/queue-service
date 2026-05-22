@@ -1,4 +1,5 @@
 import { inject, injectable } from "tsyringe"
+import type { JobsOptions } from "bullmq"
 
 import type {
   CreateNotificationJob,
@@ -11,7 +12,9 @@ import { NotificationJobRepository } from "../repositories/notification_job-repo
 import { CryptoService } from "./crypto-service.js"
 import { ApiError } from "../utils/api-error.js"
 import { NotificationQueue } from "../queues/notification-queue.js"
-import type { JobsOptions } from "bullmq"
+import { DeliveryLogsService } from "./delivery-logs-service.js"
+import { DeadLetterLogsService } from "./dead-letter-logs-services.js"
+import { pool } from "../db/pool.js"
 
 @injectable()
 export class NotificationJobService {
@@ -21,7 +24,11 @@ export class NotificationJobService {
     @inject(CryptoService)
     private crypto_service: CryptoService,
     @inject(NotificationQueue)
-    private notification_queue: NotificationQueue
+    private notification_queue: NotificationQueue,
+    @inject(DeliveryLogsService)
+    private delivery_logs_service: DeliveryLogsService,
+    @inject(DeadLetterLogsService)
+    private dead_letter_logs_service: DeadLetterLogsService
   ) {}
 
   async create(
@@ -163,18 +170,35 @@ export class NotificationJobService {
         "Cannot delete a job that is currently processing"
       )
     }
+    if (job.channel === "email") {
+      await this.notification_queue.remove_email_job(id)
+    }
+
+    const tx = await pool.connect()
 
     try {
-      if (job.channel === "email") {
-        await this.notification_queue.remove_email_job(id)
-      }
+      await tx.query("BEGIN")
 
-      await this.notification_job_repository.delete_job(id)
+      await this.dead_letter_logs_service.delete_logs_by_job_id(id, tx)
+      await this.delivery_logs_service.delete_logs_by_job_id(id, tx)
+      await this.notification_job_repository.delete_job(id, tx)
+
+      await tx.query("COMMIT")
     } catch (error) {
+      await tx.query("ROLLBACK")
       throw new ApiError(
-        400,
-        "Cannot delete a job that is currently processing"
+        500,
+        "Internal Server Error: Database transaction failed during record deletion.",
+        [error]
       )
+    } finally {
+      tx.release()
     }
+  }
+
+  async get_stats(id: string) {
+    const stats = await this.notification_job_repository.get_stats(id)
+
+    return stats
   }
 }

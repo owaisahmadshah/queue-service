@@ -86,6 +86,34 @@ export type PaginatedNotificationJobs = CursorPaginatedResponse<
   { created_at: string | null; id: string }
 >
 
+export type Stats = {
+  summary: {
+    total_proccessed_jobs: number
+    total_success: number
+    total_failed: number
+    success_rate: number
+  }
+  backlog: {
+    pending: number
+    processing: number
+    dead_letter_queues: number
+  }
+  live_queue_stats: {
+    email_queue: {
+      waiting: number
+      active: number
+      delayed: number
+    }
+  }
+  channel_break_down: {
+    email: {
+      success: number
+      failed: number
+      success_rate_percent: number
+    }
+  }
+}
+
 // For Api
 export const create_notification_job_request_schema = z.object({
   body: create_notification_job_schema,

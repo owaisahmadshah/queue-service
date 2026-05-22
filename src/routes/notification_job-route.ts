@@ -47,6 +47,13 @@ export class NotificationJobRouter {
     )
 
     this.router.get(
+      "/stats",
+      this.auth_middleware.handle,
+      this.rate_limiter_middleware.rate_limiter,
+      this.notification_job_controller.get_stats
+    )
+
+    this.router.get(
       "/:id",
       this.auth_middleware.handle,
       this.rate_limiter_middleware.rate_limiter,

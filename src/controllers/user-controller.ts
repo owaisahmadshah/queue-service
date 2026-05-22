@@ -34,6 +34,14 @@ export class UserController {
       .json(new ApiResponse(200, user))
   })
 
+  sign_out = async_handler(async (_: Request, res: Response) => {
+    return res
+      .status(204)
+      .clearCookie("access_token", access_token_cookie_options)
+      .clearCookie("refresh_token", refresh_token_cookie_options)
+      .end()
+  })
+
   update_password = async_handler(async (req: Request, res: Response) => {
     const updated_user = await this.user_service.update_password({
       ...req.body,
@@ -73,5 +81,17 @@ export class UserController {
     await this.user_service.reset_password(req.body)
 
     return res.status(200).json(new ApiResponse(200, null))
+  })
+
+  delete_account = async_handler(async (req: Request, res: Response) => {
+    const user_id = req.user!.id
+
+    await this.user_service.delete_account(user_id)
+
+    return res
+      .status(204)
+      .clearCookie("access_token", access_token_cookie_options)
+      .clearCookie("refres_token", refresh_token_cookie_options)
+      .end()
   })
 }

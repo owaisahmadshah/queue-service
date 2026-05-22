@@ -4,10 +4,12 @@ import type {
   DBNotificationJob,
   NotificationJobResponse,
   NotificationJobStatus,
+  Stats,
 } from "../types/notification_job-type.js"
 
 import { pool } from "../db/pool.js"
 import { DEF_MAX_ATTEMPTS } from "../config/constants.js"
+import type { PoolClient } from "pg"
 
 @injectable()
 export class NotificationJobRepository {
@@ -130,17 +132,74 @@ export class NotificationJobRepository {
     return result.rows
   }
 
-  async delete_job(id: string) {
+  async delete_job(id: string, tx?: PoolClient) {
     const query = `
       DELETE FROM notification_jobs
       WHERE id = $1
       RETURNING *
     `
 
-    const { rows } = await pool.query(query, [id])
+    const executer = tx || pool
+
+    const { rows } = await executer.query(query, [id])
 
     const job = rows[0]
 
     return job || null
+  }
+
+  async get_stats(user_id: string): Promise<Stats> {
+    const query = `
+      SELECT
+        json_build_object(
+          'total_proccessed_jobs', COUNT(nj.id) FILTER (WHERE nj.status = 'completed' OR dll.id IS NOT NULL),
+          'total_success', COUNT(nj.id) FILTER (WHERE nj.status = 'completed'),
+          'total_failed', COUNT(dll.id),
+          'success_rate', COALESCE(
+            ROUND(
+              (COUNT(nj.id) FILTER (WHERE nj.status = 'completed') * 100.0) / 
+              NULLIF(COUNT(nj.id) FILTER (WHERE nj.status = 'completed' OR dll.id IS NOT NULL), 0),
+              2
+            ),
+            100.00
+          )
+        ) AS summary,
+
+        json_build_object(
+          'pending', COUNT(nj.id) FILTER (WHERE nj.status = 'pending'),
+          'processing', COUNT(nj.id) FILTER (WHERE nj.status = 'processing'),
+          'dead_letter_queues', COUNT(dll.id)
+        ) AS backlog,
+
+        json_build_object(
+          'email_queue', json_build_object(
+            'waiting', COUNT(nj.id) FILTER (WHERE nj.channel = 'email' AND nj.status = 'pending' AND (nj.scheduled_at IS NULL OR nj.scheduled_at <= NOW())),
+            'active', COUNT(nj.id) FILTER (WHERE nj.channel = 'email' AND nj.status = 'processing'),
+            'delayed', COUNT(nj.id) FILTER (WHERE nj.channel = 'email' AND (nj.status = 'failed' OR (nj.status = 'pending' AND nj.scheduled_at > NOW())))
+          )
+        ) AS live_queue_stats,
+
+        json_build_object(
+          'email', json_build_object(
+            'success', COUNT(nj.id) FILTER (WHERE nj.channel = 'email' AND nj.status = 'completed'),
+            'failed', COUNT(dll.id) FILTER (WHERE dll.channel = 'email'),
+            'success_rate_percent', COALESCE(
+              ROUND(
+                (COUNT(nj.id) FILTER (WHERE nj.channel = 'email' AND nj.status = 'completed') * 100.0) /
+                NULLIF(COUNT(nj.id) FILTER (WHERE nj.channel = 'email' AND nj.status = 'completed') + COUNT(dll.id) FILTER (WHERE dll.channel = 'email'), 0),
+                2
+              ),
+              100.00
+            )
+          )
+        ) AS channel_break_down
+      FROM notification_jobs nj
+      LEFT JOIN dead_letter_logs dll ON nj.id = dll.original_job_id
+      WHERE nj.user_id = $1;
+    `
+
+    const results = await pool.query(query, [user_id])
+
+    return results.rows[0] as Stats
   }
 }

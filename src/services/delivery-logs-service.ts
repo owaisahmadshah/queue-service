@@ -1,6 +1,7 @@
 import { inject, injectable } from "tsyringe"
 import { DeliveryLogsRepository } from "../repositories/delivery-logs-repository.js"
 import type { PaginatedDeliveryLogs } from "../types/delivery-logs-type.js"
+import type { PoolClient } from "pg"
 
 @injectable()
 export class DeliveryLogsService {
@@ -42,5 +43,9 @@ export class DeliveryLogsService {
 
   async get_log_by_id(id: string) {
     return await this.deliver_log_repository.get_log_by_id(id)
+  }
+
+  async delete_logs_by_job_id(job_id: string, tx?: PoolClient): Promise<void> {
+    await this.deliver_log_repository.delete_logs_by_job_id(job_id, tx)
   }
 }

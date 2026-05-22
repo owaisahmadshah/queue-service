@@ -59,4 +59,10 @@ export class NotificationJobController {
 
     return res.status(204).end()
   })
+
+  get_stats = async_handler(async (req: Request, res: Response) => {
+    const stats = await this.notification_job_service.get_stats(req.user!.id)
+
+    return res.status(200).json(new ApiResponse(200, stats))
+  })
 }

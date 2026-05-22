@@ -85,4 +85,13 @@ export class UserRepository {
 
     return col.rows[0] || null
   }
+
+  async delete_user(user_id: string): Promise<void> {
+    const query = `
+      DELETE FROM users
+      WHERE id = $1
+    `
+
+    await pool.query(query, [user_id])
+  }
 }
