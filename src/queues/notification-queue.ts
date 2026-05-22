@@ -78,4 +78,8 @@ export class NotificationQueue {
 
     await job.remove()
   }
+
+  instances() {
+    return [this.email_queue, this.webhook_queue]
+  }
 }

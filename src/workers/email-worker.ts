@@ -49,7 +49,7 @@ export class EmailWorker {
             job.data.payload.from
           )
 
-          this.notification_job_service.update_status(job_id, "completed")
+          await this.notification_job_service.update_status(job_id, "completed")
           await this.delivery_logs_service.create_log({
             job_id,
             attempt: job.attemptsMade + 1,
@@ -75,5 +75,9 @@ export class EmailWorker {
         connection: this.redis_connection,
       }
     )
+  }
+
+  get instance(): Worker {
+    return this.worker
   }
 }
