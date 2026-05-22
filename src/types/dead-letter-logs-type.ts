@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import type { NotificationJobChannel } from "./notification-job-type.js"
+import type { EmailJobPayload, WebhookJobPayload } from "./payload-type.js"
 
 export const dead_letter_logs_pag_schema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
@@ -50,7 +51,7 @@ export interface DeadLetterLog {
   id: string
   original_job_id: string
   channel: NotificationJobChannel
-  payload: Record<string, unknown>
+  payload: WebhookJobPayload | EmailJobPayload
   failure_reason: string
   final_error: string
   died_at: Date
