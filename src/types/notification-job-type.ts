@@ -1,6 +1,7 @@
 import z from "zod"
 
 import type { CursorPaginatedResponse } from "./cursor-pagination-type.js"
+import type { EmailJobPayload, WebhookJobPayload } from "./payload-type.js"
 
 export const channel_schema = z.enum(["email", "webhook"])
 export const notification_job_status_schema = z.enum([
@@ -73,12 +74,16 @@ export type NoficationJobRequestPagination = z.infer<
   typeof notification_jobs_pagination_schema
 >
 
-export interface NotificationJobResponse extends DBNotificationJob {
+export interface NotificationJobResponse extends Omit<
+  DBNotificationJob,
+  "payload"
+> {
   id: string
   attempts: number
   last_attempted_at: Date | null
   created_at: Date
   updated_at: Date
+  payload: WebhookJobPayload | EmailJobPayload
 }
 
 export type PaginatedNotificationJobs = CursorPaginatedResponse<

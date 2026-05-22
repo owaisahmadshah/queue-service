@@ -19,3 +19,5 @@ export const RL_LIMITS = {
   AUTHENTICATED: { capacity: 100, refill_rate: 5 },
   API_KEY: { capacity: 1000, refill_rate: 20 },
 } as const
+
+export const WEBHOOK_DEF_TIMEOUT = 5000

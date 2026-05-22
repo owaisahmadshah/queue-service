@@ -8,11 +8,15 @@ import type { NotificationJobResponse } from "../types/notification-job-type.js"
 @injectable()
 export class NotificationQueue {
   private email_queue: Queue
+  private webhook_queue: Queue
   constructor(
     @inject("RedisClient")
     private redis_connection: Redis
   ) {
     this.email_queue = new Queue(QUEUE_NAMES.EMAIL, {
+      connection: this.redis_connection,
+    })
+    this.webhook_queue = new Queue(QUEUE_NAMES.WEBHOOK, {
       connection: this.redis_connection,
     })
   }
@@ -32,6 +36,35 @@ export class NotificationQueue {
 
   async remove_email_job(id: string) {
     const job = await this.email_queue.getJob(id)
+
+    if (!job) {
+      return
+    }
+
+    const is_active = await job.isActive()
+
+    if (is_active) {
+      throw new Error("Cannot delete a job that is currently processing")
+    }
+
+    await job.remove()
+  }
+
+  async add_webhook_job(
+    data: Partial<NotificationJobResponse>,
+    opts: JobsOptions = {
+      attempts: 3,
+      backoff: {
+        type: "exponential",
+        delay: 60000,
+      },
+    }
+  ) {
+    return this.webhook_queue.add(QUEUE_NAMES.WEBHOOK, data, opts)
+  }
+
+  async remove_webhook_job(id: string) {
+    const job = await this.webhook_queue.getJob(id)
 
     if (!job) {
       return
