@@ -16,13 +16,11 @@ CREATE TABLE IF NOT EXISTS notification_jobs (
   max_attempts INTEGER DEFAULT 3,
   last_attempted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
+
 -- Scopes the idempotency key to the specific user to prevent global collisions 
 -- and enforces the 'one-request-one-key' rule.
 CREATE UNIQUE INDEX idx_user_idempotency_active 
 ON notification_jobs (user_id, idempotency_key) 
 WHERE user_id IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_dead_letter_logs_original_job_id ON dead_letter_logs(original_job_id);

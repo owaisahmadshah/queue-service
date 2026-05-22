@@ -1,14 +1,14 @@
 import type { Response, Request } from "express"
 import { inject, injectable } from "tsyringe"
 
-import { NotificationJobService } from "../services/notification_job-service.js"
+import { NotificationJobService } from "../services/notification-job-service.js"
 import { async_handler } from "../utils/async-handler.js"
 import { ApiResponse } from "../utils/api-response.js"
 import { ApiError } from "../utils/api-error.js"
 import type {
   CreateNotificationJob,
   NoficationJobRequestPagination,
-} from "../types/notification_job-type.js"
+} from "../types/notification-job-type.js"
 
 @injectable()
 export class NotificationJobController {

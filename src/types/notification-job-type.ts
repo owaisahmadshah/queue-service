@@ -1,6 +1,6 @@
 import z from "zod"
 
-import type { CursorPaginatedResponse } from "./cursor-pag-type.js"
+import type { CursorPaginatedResponse } from "./cursor-pagination-type.js"
 
 export const channel_schema = z.enum(["email", "webhook"])
 export const notification_job_status_schema = z.enum([

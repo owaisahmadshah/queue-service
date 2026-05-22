@@ -3,7 +3,7 @@ import { inject, injectable } from "tsyringe"
 
 import { DeliveryLogsController } from "../controllers/delivery-logs-controller.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
-import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate-limiter-middleware.js"
 import { validate_request } from "../middlewares/validate-request.js"
 import { delivery_log_pagination_request_schema } from "../types/delivery-logs-type.js"
 

@@ -2,7 +2,7 @@ import { Job, Worker } from "bullmq"
 import { inject, injectable } from "tsyringe"
 import { Redis } from "ioredis"
 
-import { NotificationJobService } from "../services/notification_job-service.js"
+import { NotificationJobService } from "../services/notification-job-service.js"
 import { QUEUE_NAMES } from "../queues/queue-names.js"
 import { DeliveryLogsService } from "../services/delivery-logs-service.js"
 import { EmailService } from "../services/email-service.js"

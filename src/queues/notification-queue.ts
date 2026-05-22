@@ -3,7 +3,7 @@ import { inject, injectable } from "tsyringe"
 import { Redis } from "ioredis"
 
 import { QUEUE_NAMES } from "./queue-names.js"
-import type { NotificationJobResponse } from "../types/notification_job-type.js"
+import type { NotificationJobResponse } from "../types/notification-job-type.js"
 
 @injectable()
 export class NotificationQueue {

@@ -1,7 +1,7 @@
 import { inject, injectable } from "tsyringe"
 import type { Request, Response } from "express"
 
-import { ApiKeyService } from "../services/api_key-service.js"
+import { ApiKeyService } from "../services/api-key-service.js"
 import { async_handler } from "../utils/async-handler.js"
 import { ApiResponse } from "../utils/api-response.js"
 import { ApiError } from "../utils/api-error.js"

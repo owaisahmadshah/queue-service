@@ -2,7 +2,7 @@ import { injectable } from "tsyringe"
 import type { PoolClient } from "pg"
 
 import { pool } from "../db/pool.js"
-import type { DeadLetterLogResponse } from "../types/dead-letter-logs-types.js"
+import type { DeadLetterLogResponse } from "../types/dead-letter-logs-type.js"
 
 import type {
   CreateDeliveryLog,

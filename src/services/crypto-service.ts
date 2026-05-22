@@ -1,7 +1,7 @@
 import { injectable } from "tsyringe"
 import bcrypt from "bcrypt"
 import crypto from "node:crypto"
-import type { IdempotencyPayload } from "../types/idempotency_payload-type.js"
+import type { IdempotencyPayload } from "../types/idempotency-payload-type.js"
 
 @injectable()
 export class CryptoService {

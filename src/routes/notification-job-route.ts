@@ -1,15 +1,15 @@
 import { Router } from "express"
 import { inject, injectable } from "tsyringe"
 
-import { NotificationJobController } from "../controllers/notification_job-controller.js"
+import { NotificationJobController } from "../controllers/notification-job-controller.js"
 import { validate_request } from "../middlewares/validate-request.js"
 import {
   create_notification_job_request_schema,
   get_notification_jobs_request_schema,
-} from "../types/notification_job-type.js"
+} from "../types/notification-job-type.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
-import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
-import { ApiKeyMiddleware } from "../middlewares/api_key-middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate-limiter-middleware.js"
+import { ApiKeyMiddleware } from "../middlewares/api-key-middleware.js"
 
 @injectable()
 export class NotificationJobRouter {

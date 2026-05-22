@@ -2,7 +2,7 @@ import { inject, injectable } from "tsyringe"
 import type { Request, Response, NextFunction } from "express"
 
 import { ApiError } from "../utils/api-error.js"
-import { ApiKeyService } from "../services/api_key-service.js"
+import { ApiKeyService } from "../services/api-key-service.js"
 
 @injectable()
 export class ApiKeyMiddleware {

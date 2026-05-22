@@ -6,14 +6,14 @@ import type {
   NotificationJobResponse,
   NotificationJobStatus,
   PaginatedNotificationJobs,
-} from "../types/notification_job-type.js"
+} from "../types/notification-job-type.js"
 
-import { NotificationJobRepository } from "../repositories/notification_job-repository.js"
+import { NotificationJobRepository } from "../repositories/notification-job-repository.js"
 import { CryptoService } from "./crypto-service.js"
 import { ApiError } from "../utils/api-error.js"
 import { NotificationQueue } from "../queues/notification-queue.js"
 import { DeliveryLogsService } from "./delivery-logs-service.js"
-import { DeadLetterLogsService } from "./dead-letter-logs-services.js"
+import { DeadLetterLogsService } from "./dead-letter-logs-service.js"
 import { pool } from "../db/pool.js"
 
 @injectable()

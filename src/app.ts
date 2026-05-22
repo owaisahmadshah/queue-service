@@ -45,8 +45,8 @@ import { container } from "tsyringe"
 
 import { health_router } from "./routes/health-route.js"
 import { UserRouter } from "./routes/user-route.js"
-import { ApiKeyRouter } from "./routes/api_key-route.js"
-import { NotificationJobRouter } from "./routes/notification_job-route.js"
+import { ApiKeyRouter } from "./routes/api-key-route.js"
+import { NotificationJobRouter } from "./routes/notification-job-route.js"
 import { EmailWorker } from "./workers/email-worker.js"
 import { QueueEvents } from "./queues/events.js"
 import { NotificationQueue } from "./queues/notification-queue.js"
@@ -70,7 +70,7 @@ app.use("/api/v1/notification-jobs", notification_job_router.router)
 app.use("/api/v1/delivery-logs", delivery_logs_router.router)
 app.use("/api/v1/dead-letter-logs", dead_letter_logs_router.router)
 
-import { error_handler } from "./middlewares/error_handler-middleware.js"
+import { error_handler } from "./middlewares/error-handler-middleware.js"
 
 app.use(error_handler)
 

@@ -14,7 +14,7 @@ import {
   update_password_request_schema,
   verify_otp_request_schema,
 } from "../types/user-type.js"
-import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate-limiter-middleware.js"
 
 @injectable()
 export class UserRouter {

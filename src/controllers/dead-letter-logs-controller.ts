@@ -1,7 +1,7 @@
 import { inject, injectable } from "tsyringe"
 import type { Request, Response } from "express"
 
-import { DeadLetterLogsService } from "../services/dead-letter-logs-services.js"
+import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
 import { async_handler } from "../utils/async-handler.js"
 import { ApiResponse } from "../utils/api-response.js"
 
@@ -10,7 +10,7 @@ import type {
   DeleteLogById,
   GetLogById,
   ReplayLog,
-} from "../types/dead-letter-logs-types.js"
+} from "../types/dead-letter-logs-type.js"
 
 @injectable()
 export class DeadLetterLogsController {

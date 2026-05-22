@@ -1,7 +1,7 @@
 import { z } from "zod"
 
-import type { CursorPaginatedResponse } from "./cursor-pag-type.js"
-import type { NotificationJobStatus } from "./notification_job-type.js"
+import type { CursorPaginatedResponse } from "./cursor-pagination-type.js"
+import type { NotificationJobStatus } from "./notification-job-type.js"
 
 export const delivery_log_pagination_schema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(10),

@@ -15,7 +15,7 @@ import { ApiError } from "../utils/api-error.js"
 import { TokenService } from "./token-service.js"
 import { CryptoService } from "./crypto-service.js"
 import { RedisService } from "./redis-service.js"
-import { NotificationJobService } from "./notification_job-service.js"
+import { NotificationJobService } from "./notification-job-service.js"
 
 @injectable()
 export class UserService {

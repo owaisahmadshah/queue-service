@@ -1,15 +1,15 @@
 import { Router } from "express"
 import { inject, injectable } from "tsyringe"
 
-import { ApiKeyController } from "../controllers/api_key-controller.js"
+import { ApiKeyController } from "../controllers/api-key-controller.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
 import { validate_request } from "../middlewares/validate-request.js"
-import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate-limiter-middleware.js"
 
 import {
   create_api_key_req_schema,
   revoke_api_key_req_schema,
-} from "../types/api_key-type.js"
+} from "../types/api-key-type.js"
 
 @injectable()
 export class ApiKeyRouter {

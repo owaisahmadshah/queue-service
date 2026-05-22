@@ -5,7 +5,7 @@ import type {
   NotificationJobResponse,
   NotificationJobStatus,
   Stats,
-} from "../types/notification_job-type.js"
+} from "../types/notification-job-type.js"
 
 import { pool } from "../db/pool.js"
 import { DEF_MAX_ATTEMPTS } from "../config/constants.js"

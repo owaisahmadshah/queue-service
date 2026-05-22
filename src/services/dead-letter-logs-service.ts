@@ -1,14 +1,14 @@
 import { delay, inject, injectable } from "tsyringe"
 
 import { DeadLetterLogsRepository } from "../repositories/dead-letter-logs-repository.js"
-import { NotificationJobService } from "./notification_job-service.js"
+import { NotificationJobService } from "./notification-job-service.js"
 import type {
   DeadLetterLogResponse,
   PaginatedDeadLetterLogsResponse,
-} from "../types/dead-letter-logs-types.js"
+} from "../types/dead-letter-logs-type.js"
 import { ApiError } from "../utils/api-error.js"
 import type { PoolClient } from "pg"
-import type { NotificationJobResponse } from "../types/notification_job-type.js"
+import type { NotificationJobResponse } from "../types/notification-job-type.js"
 
 @injectable()
 export class DeadLetterLogsService {

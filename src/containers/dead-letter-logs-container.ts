@@ -1,7 +1,7 @@
 import { container } from "tsyringe"
 
 import { DeadLetterLogsRepository } from "../repositories/dead-letter-logs-repository.js"
-import { DeadLetterLogsService } from "../services/dead-letter-logs-services.js"
+import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
 import { DeadLetterLogsController } from "../controllers/dead-letter-logs-controller.js"
 
 container.registerSingleton(DeadLetterLogsRepository)

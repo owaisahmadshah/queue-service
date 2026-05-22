@@ -1,8 +1,8 @@
 import { inject, injectable } from "tsyringe"
 
-import { ApiKeyRepository } from "../repositories/api_key-repository.js"
+import { ApiKeyRepository } from "../repositories/api-key-repository.js"
 import { ApiError } from "../utils/api-error.js"
-import type { CreateApiKey, RevokeApiKey } from "../types/api_key-type.js"
+import type { CreateApiKey, RevokeApiKey } from "../types/api-key-type.js"
 import { CryptoService } from "./crypto-service.js"
 
 @injectable()

@@ -2,9 +2,9 @@ import { Job, QueueEvents as QE } from "bullmq"
 import { inject, injectable } from "tsyringe"
 
 import { redis_connection } from "../config/redis.js"
-import { NotificationJobService } from "../services/notification_job-service.js"
+import { NotificationJobService } from "../services/notification-job-service.js"
 import { QUEUE_NAMES } from "./queue-names.js"
-import { DeadLetterLogsService } from "../services/dead-letter-logs-services.js"
+import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
 
 @injectable()
 export class QueueEvents {

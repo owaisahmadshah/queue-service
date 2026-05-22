@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import type { NotificationJobChannel } from "./notification_job-type.js"
+import type { NotificationJobChannel } from "./notification-job-type.js"
 
 export const dead_letter_logs_pag_schema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),

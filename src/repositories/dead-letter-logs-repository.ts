@@ -5,7 +5,7 @@ import { pool } from "../db/pool.js"
 import type {
   CreateDeadLetterLog,
   DeadLetterLogResponse,
-} from "../types/dead-letter-logs-types.js"
+} from "../types/dead-letter-logs-type.js"
 import type { PoolClient } from "pg"
 
 @injectable()

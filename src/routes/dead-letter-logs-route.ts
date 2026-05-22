@@ -3,7 +3,7 @@ import { inject, injectable } from "tsyringe"
 
 import { DeadLetterLogsController } from "../controllers/dead-letter-logs-controller.js"
 import { AuthMiddleware } from "../middlewares/auth_middleware.js"
-import { RateLimiterMiddleware } from "../middlewares/rate_limiter-middleware.js"
+import { RateLimiterMiddleware } from "../middlewares/rate-limiter-middleware.js"
 import { validate_request } from "../middlewares/validate-request.js"
 
 import {
@@ -11,7 +11,7 @@ import {
   delete_dead_letter_log_by_id_request_schema,
   get_dead_log_by_id_request_schema,
   replay_log_request_schema,
-} from "../types/dead-letter-logs-types.js"
+} from "../types/dead-letter-logs-type.js"
 
 @injectable()
 export class DeadLetterLogsRouter {
