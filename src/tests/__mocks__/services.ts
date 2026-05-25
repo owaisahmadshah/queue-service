@@ -8,6 +8,8 @@ import type { NotificationQueue } from "../../queues/notification-queue.js"
 import type { UserService } from "../../services/user-service.js"
 import { TokenService } from "../../services/token-service.js"
 import type { RedisService } from "../../services/redis-service.js"
+import type { ApiKeyService } from "../../services/api-key-service.js"
+import type { WebhookService } from "../../services/webhook-service.js"
 
 export const make_notification_job_service =
   (): Partial<NotificationJobService> => ({
@@ -76,4 +78,15 @@ export const make_token_service = (): Partial<TokenService> => ({
 export const make_redis_service = (): Partial<RedisService> => ({
   set_otp: vi.fn(),
   verify_otp: vi.fn(),
+})
+
+export const make_api_key_service = (): Partial<ApiKeyService> => ({
+  create: vi.fn(),
+  get_user_keys: vi.fn(),
+  revoke_key: vi.fn(),
+  validate: vi.fn(),
+})
+
+export const make_webhook_service = (): Partial<WebhookService> => ({
+  send_webhook: vi.fn(),
 })

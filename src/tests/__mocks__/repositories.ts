@@ -4,6 +4,7 @@ import type { NotificationJobRepository } from "../../repositories/notification-
 import type { DeliveryLogsRepository } from "../../repositories/delivery-logs-repository.js"
 import type { DeadLetterLogsRepository } from "../../repositories/dead-letter-logs-repository.js"
 import type { UserRepository } from "../../repositories/user-repository.js"
+import type { ApiKeyRepository } from "../../repositories/api-key-repository.js"
 
 export const make_notification_job_repository =
   (): Partial<NotificationJobRepository> => ({
@@ -45,4 +46,12 @@ export const make_user_repository = (): Partial<UserRepository> => ({
   find_by_email: vi.fn(),
   find_by_id: vi.fn(),
   delete_user: vi.fn(),
+})
+
+export const make_api_key_repository = (): Partial<ApiKeyRepository> => ({
+  create: vi.fn(),
+  revoke_key: vi.fn(),
+  get_keys_for_user: vi.fn(),
+  find_by_hash: vi.fn(),
+  update_last_used: vi.fn(),
 })

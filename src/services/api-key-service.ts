@@ -36,10 +36,10 @@ export class ApiKeyService {
     )
 
     if (!revoked_key || !revoked_key.rows.length) {
-      throw new ApiError(400, "Key not found")
+      throw new ApiError(404, "Key not found")
     }
 
-    return revoked_key
+    return revoked_key.rows[0]
   }
 
   async validate(raw_key: string) {
