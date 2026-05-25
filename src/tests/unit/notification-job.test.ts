@@ -1,0 +1,653 @@
+import { describe, it, expect, vi, beforeEach } from "vitest"
+
+import type { NotificationJobRepository } from "../../repositories/notification-job-repository.js"
+import type { CryptoService } from "../../services/crypto-service.js"
+import type { NotificationQueue } from "../../queues/notification-queue.js"
+import type { DeliveryLogsService } from "../../services/delivery-logs-service.js"
+import type { DeadLetterLogsService } from "../../services/dead-letter-logs-service.js"
+
+import { NotificationJobService } from "../../services/notification-job-service.js"
+import { make_notification_job_repository } from "../__mocks__/repositories.js"
+import { pool, mock_tx } from "../__mocks__/pool.js"
+import { ApiError } from "../../utils/api-error.js"
+
+import {
+  make_crypto_service,
+  make_delivery_logs_service,
+  make_dead_letter_logs_service,
+  make_notification_queue,
+} from "../__mocks__/services.js"
+
+import type {
+  PaginatedNotificationJobs,
+  Stats,
+} from "../../types/notification-job-type.js"
+
+const make_job: any = (
+  overrides: Partial<ReturnType<typeof make_job>> = {}
+): any => ({
+  id: "job-uuid-123",
+  user_id: "user-uuid-456",
+  channel: "email",
+  status: "pending",
+  payload: { to: "test@example.com", subject: "Hello", html: "<p>Hi</p>" },
+  priority: 0,
+  idempotency_key: "key-abc",
+  request_hash: "hash-xyz",
+  max_attempts: 3,
+  attempts: 0,
+  scheduled_at: null,
+  created_at: new Date("2025-01-01T00:00:00Z"),
+  updated_at: new Date("2025-01-01T00:00:00Z"),
+  last_attempted_at: null,
+  ...overrides,
+})
+
+const make_create_input = (overrides: Record<string, any> = {}): any => ({
+  user_id: "user-uuid-456",
+  channel: "email",
+  payload: { to: "test@example.com", subject: "Hello", html: "<p>Hi</p>" },
+  priority: 0,
+  idempotency_key: "key-abc",
+  max_attempts: 3,
+  scheduled_at: null,
+  ...overrides,
+})
+
+const make_mocks = () => ({
+  notification_job_repository: make_notification_job_repository(),
+  crypto_service: make_crypto_service(),
+  notification_queue: make_notification_queue(),
+  delivery_logs_service: make_delivery_logs_service(),
+  dead_letter_logs_service: make_dead_letter_logs_service(),
+})
+
+const make_service = (mocks: ReturnType<typeof make_mocks>) => {
+  return new NotificationJobService(
+    mocks.notification_job_repository as NotificationJobRepository,
+    mocks.crypto_service as CryptoService,
+    mocks.notification_queue as NotificationQueue,
+    mocks.delivery_logs_service as DeliveryLogsService,
+    mocks.dead_letter_logs_service as DeadLetterLogsService
+  )
+}
+
+describe("NotificationJobService", () => {
+  let mocks: ReturnType<typeof make_mocks>
+  let service: NotificationJobService
+
+  beforeEach(() => {
+    mocks = make_mocks()
+    service = make_service(mocks)
+  })
+
+  describe("create", () => {
+    it("should create a new job and enqueue it when no duplicate exists", async () => {
+      const input = make_create_input()
+      const created_job = make_job()
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
+        created_job
+      )
+      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
+        {} as any
+      )
+
+      const result = await service.create(input)
+
+      expect(result).toEqual(created_job)
+
+      expect(mocks.notification_job_repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          user_id: input.user_id,
+          channel: input.channel,
+          payload: input.payload,
+          status: "pending", // service must always set this
+          request_hash: "hash-xyz", // hash from crypto service
+        })
+      )
+
+      expect(mocks.notification_queue.add_email_job).toHaveBeenCalledOnce()
+    })
+
+    it("should return existing job when idempotency key and payload hash match", async () => {
+      const input = make_create_input()
+      const existing_job = make_job({ request_hash: "hash-xyz" })
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(existing_job)
+
+      const result = await service.create(input)
+
+      expect(result).toEqual(existing_job)
+
+      expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
+      expect(mocks.notification_queue.add_email_job).not.toHaveBeenCalled()
+    })
+
+    it("should throw 409 when idempotency key exists but payload hash differs", async () => {
+      const input = make_create_input()
+      const existing_job = make_job({ request_hash: "different-hash" })
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(existing_job)
+
+      await expect(service.create(input)).rejects.toThrow(ApiError)
+      await expect(service.create(input)).rejects.toMatchObject({
+        statusCode: 409,
+      })
+
+      expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
+    })
+
+    it("should enqueue to email queue when channel is email", async () => {
+      const input = make_create_input({ channel: "email" })
+      const created_job = make_job({ channel: "email" })
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
+        created_job
+      )
+      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
+        {} as any
+      )
+
+      await service.create(input)
+
+      expect(mocks.notification_queue.add_email_job).toHaveBeenCalledOnce()
+      expect(mocks.notification_queue.add_webhook_job).not.toHaveBeenCalled()
+    })
+
+    it("should pass correct job options to the queue including jobId and max_attempts", async () => {
+      const input = make_create_input({ max_attempts: 5 })
+      const created_job = make_job({ id: "job-uuid-123", max_attempts: 5 })
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
+        created_job
+      )
+      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
+        {} as any
+      )
+
+      await service.create(input)
+
+      expect(mocks.notification_queue.add_email_job).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "job-uuid-123",
+          channel: "email",
+        }),
+        expect.objectContaining({
+          attempts: 5,
+          jobId: "job-uuid-123",
+          backoff: expect.objectContaining({ type: "exponential" }),
+        })
+      )
+    })
+
+    it("should generate fingerprint from channel, payload, priority, and user_id", async () => {
+      const input = make_create_input()
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
+        make_job()
+      )
+      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
+        {} as any
+      )
+
+      await service.create(input)
+
+      expect(
+        mocks.crypto_service.gen_idempotency_key_fingerprint
+      ).toHaveBeenCalledWith({
+        channel: input.channel,
+        payload: input.payload,
+        priority: input.priority,
+        user_id: input.user_id,
+      })
+    })
+
+    it("should throw if repository.create fails", async () => {
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(mocks.notification_job_repository.create!).mockRejectedValue(
+        new Error("DB connection lost")
+      )
+
+      await expect(service.create(make_create_input())).rejects.toThrow(
+        "DB connection lost"
+      )
+
+      expect(mocks.notification_queue.add_email_job).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("update_status", () => {
+    it("should update status and return the updated job", async () => {
+      const updated_job = make_job({ status: "processing" })
+
+      vi.mocked(
+        mocks.notification_job_repository.update_status!
+      ).mockResolvedValue(updated_job)
+
+      const result = await service.update_status("job-uuid-123", "processing")
+
+      expect(result).toEqual(updated_job)
+      expect(
+        mocks.notification_job_repository.update_status
+      ).toHaveBeenCalledWith("job-uuid-123", "processing")
+    })
+
+    it("should throw ApiError 404 when job is not found", async () => {
+      vi.mocked(
+        mocks.notification_job_repository.update_status!
+      ).mockResolvedValue(null)
+
+      await expect(
+        service.update_status("nonexistent-id", "completed")
+      ).rejects.toThrow(ApiError)
+      await expect(
+        service.update_status("nonexistent-id", "completed")
+      ).rejects.toMatchObject({
+        statusCode: 404,
+      })
+    })
+
+    it("should correctly pass all valid statuses to the repository", async () => {
+      const statuses = [
+        "pending",
+        "processing",
+        "completed",
+        "failed",
+        "dead",
+      ] as const
+
+      for (const status of statuses) {
+        const updated_job = make_job({ status })
+        vi.mocked(
+          mocks.notification_job_repository.update_status!
+        ).mockResolvedValue(updated_job)
+
+        const result = await service.update_status("job-uuid-123", status)
+
+        expect(result.status).toBe(status)
+        expect(
+          mocks.notification_job_repository.update_status
+        ).toHaveBeenCalledWith("job-uuid-123", status)
+
+        vi.mocked(mocks.notification_job_repository.update_status!).mockClear()
+      }
+    })
+
+    it("should throw if the repository throws unexpectedly", async () => {
+      vi.mocked(
+        mocks.notification_job_repository.update_status!
+      ).mockRejectedValue(new Error("Unexpected DB error"))
+
+      await expect(
+        service.update_status("job-uuid-123", "completed")
+      ).rejects.toThrow("Unexpected DB error")
+    })
+  })
+
+  describe("increment_attempts", () => {
+    it("should increment attempts by one and return the updated job", async () => {
+      const updated_job = make_job({
+        attempts: 2,
+      })
+
+      vi.mocked(
+        mocks.notification_job_repository.increment_attempts!
+      ).mockReturnValue(updated_job)
+
+      const result = await service.increment_attempts("job-uuid-123")
+
+      expect(result).toBe(updated_job)
+      expect(
+        mocks.notification_job_repository.increment_attempts
+      ).toHaveBeenCalledWith("job-uuid-123")
+    })
+
+    it("should throw ApiError 404 when job is not found", async () => {
+      vi.mocked(
+        mocks.notification_job_repository.increment_attempts!
+      ).mockResolvedValue(null)
+
+      await expect(
+        service.increment_attempts("nonexistent-id")
+      ).rejects.toThrow(ApiError)
+      await expect(
+        service.increment_attempts("nonexistent-id")
+      ).rejects.toMatchObject({
+        statusCode: 404,
+      })
+    })
+  })
+
+  describe("get_by_id", () => {
+    it("should return job", async () => {
+      const found_job = make_job({
+        id: "job-uuid-123",
+        channel: "email",
+      })
+
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        found_job
+      )
+
+      const result = await service.get_by_id("job-uuid-123")
+
+      expect(mocks.notification_job_repository.get_by_id).toHaveBeenCalledWith(
+        "job-uuid-123"
+      )
+
+      expect(result).toBe(found_job)
+    })
+
+    it("should return null when job not found", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        null
+      )
+
+      const result = await service.get_by_id("nonexistent-id")
+
+      expect(result).toBeNull()
+    })
+
+    it("should throw if the repository throws unexpectedly", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockRejectedValue(
+        new Error("Unexpected DB error")
+      )
+
+      await expect(service.get_by_id("job-uuid-123")).rejects.toThrow(
+        "Unexpected DB error"
+      )
+    })
+  })
+
+  describe("get_by_idempotency", () => {
+    it("should return job", async () => {
+      const found_job = make_job({
+        idempotency: "hash-xyz",
+        channel: "email",
+      })
+
+      vi.mocked(
+        mocks.notification_job_repository.get_by_idempotency!
+      ).mockResolvedValue(found_job)
+
+      const result = await service.get_by_idempotency("hash-xyz")
+
+      expect(
+        mocks.notification_job_repository.get_by_idempotency
+      ).toHaveBeenCalledWith("hash-xyz")
+
+      expect(result).toBe(found_job)
+    })
+
+    it("should return null when job not found", async () => {
+      vi.mocked(
+        mocks.notification_job_repository.get_by_idempotency!
+      ).mockResolvedValue(null)
+
+      const result = await service.get_by_idempotency("nonexistent-id")
+
+      expect(
+        mocks.notification_job_repository.get_by_idempotency!
+      ).toHaveBeenCalledWith("nonexistent-id")
+
+      expect(result).toBeNull()
+    })
+
+    it("should throw if the repository throws unexpectedly", async () => {
+      vi.mocked(
+        mocks.notification_job_repository.get_by_idempotency!
+      ).mockRejectedValue(new Error("Unexpected DB error"))
+
+      await expect(service.get_by_idempotency("job-uuid-123")).rejects.toThrow(
+        "Unexpected DB error"
+      )
+    })
+  })
+
+  describe("get_paginated_jobs_by_user_id", () => {
+    it("should return list of jobs and has_more as truthy and next_cursor as string when found become jobs > limit", async () => {
+      const jobs: PaginatedNotificationJobs = {
+        data: [],
+        has_more: true,
+        next_cursor: { created_at: "date-time-10", id: "job-uuid-10" },
+      }
+
+      for (let i = 1; i <= 11; i++) {
+        const job = make_job({
+          id: `job-uuid-${i}`,
+          created_at: new Date(),
+        })
+        jobs.data.push(job)
+      }
+
+      jobs.next_cursor!.created_at =
+        jobs.data[jobs.data.length - 1]!.created_at.toISOString()
+
+      vi.mocked(
+        mocks.notification_job_repository.get_paginated_jobs_by_user_id!
+      ).mockResolvedValue(jobs.data)
+
+      const result = await service.get_paginated_jobs_by_user_id(
+        "user-uuid-123",
+        10,
+        null
+      )
+
+      expect(
+        mocks.notification_job_repository.get_paginated_jobs_by_user_id
+      ).toHaveBeenCalledWith("user-uuid-123", 10, null)
+
+      expect(result.data).toEqual(jobs.data.slice(0, 10))
+      expect(result.has_more).toBeTruthy()
+      expect(result.next_cursor).toEqual({
+        created_at: jobs.data[jobs.data.length - 1]!.created_at.toISOString(),
+        id: "job-uuid-10",
+      })
+    })
+    it("should return data, next_cursor as null and has_more falsy when number job found less than or equal to limit", async () => {
+      const jobs: PaginatedNotificationJobs = {
+        data: [],
+        has_more: false,
+        next_cursor: null,
+      }
+
+      for (let i = 1; i <= 5; i++) {
+        const job = make_job({
+          id: `job-uuid-${i}`,
+          created_at: new Date(),
+        })
+        jobs.data.push(job)
+      }
+
+      vi.mocked(
+        mocks.notification_job_repository.get_paginated_jobs_by_user_id!
+      ).mockResolvedValue(jobs.data)
+
+      const result = await service.get_paginated_jobs_by_user_id(
+        "user-uuid-123",
+        10,
+        null
+      )
+
+      expect(
+        mocks.notification_job_repository.get_paginated_jobs_by_user_id
+      ).toHaveBeenCalledWith("user-uuid-123", 10, null)
+
+      expect(result.data).toEqual(jobs.data.slice(0, 10))
+      expect(result.has_more).toBeFalsy()
+      expect(result.next_cursor).toBeNull()
+    })
+  })
+
+  describe("delete_job", () => {
+    beforeEach(() => {
+      vi.mocked(pool.connect).mockResolvedValue(mock_tx as any)
+      mock_tx.query.mockResolvedValue({})
+      mock_tx.release.mockReset()
+    })
+
+    it("should throw 404 when job not found", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        null
+      )
+
+      await expect(service.delete_job("job-uuid-123")).rejects.toMatchObject({
+        statusCode: 404,
+      })
+    })
+
+    it("should throw 400 when job is currently processing", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        make_job({ status: "processing" })
+      )
+
+      await expect(service.delete_job("job-uuid-123")).rejects.toMatchObject({
+        statusCode: 400,
+      })
+    })
+
+    it("should remove from email queue when channel is email", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        make_job({ channel: "email", status: "pending" })
+      )
+      vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
+      vi.mocked(
+        mocks.dead_letter_logs_service.delete_logs_by_job_id!
+      ).mockResolvedValue()
+      vi.mocked(
+        mocks.delivery_logs_service.delete_logs_by_job_id!
+      ).mockResolvedValue()
+      vi.mocked(
+        mocks.notification_job_repository.delete_job!
+      ).mockResolvedValue(make_job())
+
+      await service.delete_job("job-uuid-123")
+
+      expect(mocks.notification_queue.remove_email_job).toHaveBeenCalledWith(
+        "job-uuid-123"
+      )
+    })
+
+    it("should run deletion in a transaction and release connection", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        make_job({ status: "pending" })
+      )
+      vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
+      vi.mocked(
+        mocks.dead_letter_logs_service.delete_logs_by_job_id!
+      ).mockResolvedValue()
+      vi.mocked(
+        mocks.delivery_logs_service.delete_logs_by_job_id!
+      ).mockResolvedValue()
+      vi.mocked(
+        mocks.notification_job_repository.delete_job!
+      ).mockResolvedValue(make_job())
+
+      await service.delete_job("job-uuid-123")
+
+      expect(mock_tx.query).toHaveBeenCalledWith("BEGIN")
+      expect(mock_tx.query).toHaveBeenCalledWith("COMMIT")
+      expect(mock_tx.release).toHaveBeenCalledOnce()
+    })
+
+    it("should rollback and release connection when transaction fails", async () => {
+      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
+        make_job({ status: "pending" })
+      )
+      vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
+      vi.mocked(
+        mocks.dead_letter_logs_service.delete_logs_by_job_id!
+      ).mockRejectedValue(new Error("DB error"))
+
+      await expect(service.delete_job("job-uuid-123")).rejects.toMatchObject({
+        statusCode: 500,
+      })
+
+      expect(mock_tx.query).toHaveBeenCalledWith("ROLLBACK")
+      expect(mock_tx.release).toHaveBeenCalledOnce()
+    })
+  })
+
+  describe("get_stats", () => {
+    it("should return stats", async () => {
+      const stats: Stats = {
+        summary: {
+          total_proccessed_jobs: 1,
+          total_success: 1,
+          total_failed: 1,
+          success_rate: 1,
+        },
+        backlog: {
+          pending: 2,
+          processing: 2,
+          dead_letter_queues: 2,
+        },
+        live_queue_stats: {
+          email_queue: {
+            waiting: 3,
+            active: 3,
+            delayed: 3,
+          },
+        },
+        channel_break_down: {
+          email: {
+            success: 4,
+            failed: 4,
+            success_rate_percent: 4,
+          },
+        },
+      }
+
+      vi.mocked(mocks.notification_job_repository.get_stats!).mockResolvedValue(
+        stats
+      )
+
+      const result = await service.get_stats("user-uuid-123")
+
+      expect(mocks.notification_job_repository.get_stats).toHaveBeenCalledWith(
+        "user-uuid-123"
+      )
+      expect(result).toEqual(stats)
+    })
+  })
+})

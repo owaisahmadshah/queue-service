@@ -1,0 +1,37 @@
+import { vi } from "vitest"
+
+import type { NotificationJobRepository } from "../../repositories/notification-job-repository.js"
+import type { DeliveryLogsRepository } from "../../repositories/delivery-logs-repository.js"
+import type { DeadLetterLogsRepository } from "../../repositories/dead-letter-logs-repository.js"
+
+export const make_notification_job_repository =
+  (): Partial<NotificationJobRepository> => ({
+    find_by_idempotency: vi.fn(),
+    create: vi.fn(),
+    update_status: vi.fn(),
+    increment_attempts: vi.fn(),
+    get_by_id: vi.fn(),
+    get_by_idempotency: vi.fn(),
+    get_paginated_jobs_by_user_id: vi.fn(),
+    delete_job: vi.fn(),
+    get_stats: vi.fn(),
+  })
+
+export const make_delivery_logs_repository =
+  (): Partial<DeliveryLogsRepository> => ({
+    create: vi.fn(),
+    get_logs_by_job_id: vi.fn(),
+    get_log_by_id: vi.fn(),
+    delete_logs_by_job_id: vi.fn(),
+    delete_log_by_id: vi.fn(),
+  })
+
+export const make_dead_letter_logs_repository =
+  (): Partial<DeadLetterLogsRepository> => ({
+    create: vi.fn(),
+    get_logs_by_original_job_id: vi.fn(),
+    get_all_logs: vi.fn(),
+    get_log_by_id: vi.fn(),
+    delete_logs_by_id: vi.fn(),
+    delete_log_by_id: vi.fn(),
+  })
