@@ -3,6 +3,7 @@ import { vi } from "vitest"
 import type { NotificationJobRepository } from "../../repositories/notification-job-repository.js"
 import type { DeliveryLogsRepository } from "../../repositories/delivery-logs-repository.js"
 import type { DeadLetterLogsRepository } from "../../repositories/dead-letter-logs-repository.js"
+import type { UserRepository } from "../../repositories/user-repository.js"
 
 export const make_notification_job_repository =
   (): Partial<NotificationJobRepository> => ({
@@ -35,3 +36,13 @@ export const make_dead_letter_logs_repository =
     delete_logs_by_id: vi.fn(),
     delete_log_by_id: vi.fn(),
   })
+
+export const make_user_repository = (): Partial<UserRepository> => ({
+  create: vi.fn(),
+  update_refresh_token: vi.fn(),
+  update_password: vi.fn(),
+  update_verification_status: vi.fn(),
+  find_by_email: vi.fn(),
+  find_by_id: vi.fn(),
+  delete_user: vi.fn(),
+})

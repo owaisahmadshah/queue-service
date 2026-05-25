@@ -5,6 +5,9 @@ import type { DeliveryLogsService } from "../../services/delivery-logs-service.j
 import type { DeadLetterLogsService } from "../../services/dead-letter-logs-service.js"
 import type { CryptoService } from "../../services/crypto-service.js"
 import type { NotificationQueue } from "../../queues/notification-queue.js"
+import type { UserService } from "../../services/user-service.js"
+import { TokenService } from "../../services/token-service.js"
+import type { RedisService } from "../../services/redis-service.js"
 
 export const make_notification_job_service =
   (): Partial<NotificationJobService> => ({
@@ -51,4 +54,26 @@ export const make_notification_queue = (): Partial<NotificationQueue> => ({
   remove_email_job: vi.fn(),
   remove_webhook_job: vi.fn(),
   instances: vi.fn(),
+})
+
+export const make_user_service = (): Partial<UserService> => ({
+  create_user: vi.fn(),
+  sign_in: vi.fn(),
+  update_password: vi.fn(),
+  verify_otp: vi.fn(),
+  resend_verification_otp: vi.fn(),
+  forgot_password: vi.fn(),
+  reset_password: vi.fn(),
+  get_user: vi.fn(),
+  delete_account: vi.fn(),
+})
+
+export const make_token_service = (): Partial<TokenService> => ({
+  gen_access_token: vi.fn(),
+  gen_refresh_token: vi.fn(),
+})
+
+export const make_redis_service = (): Partial<RedisService> => ({
+  set_otp: vi.fn(),
+  verify_otp: vi.fn(),
 })

@@ -1,27 +1,27 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-import type { NotificationJobRepository } from "../../repositories/notification-job-repository.js"
-import type { CryptoService } from "../../services/crypto-service.js"
-import type { NotificationQueue } from "../../queues/notification-queue.js"
-import type { DeliveryLogsService } from "../../services/delivery-logs-service.js"
-import type { DeadLetterLogsService } from "../../services/dead-letter-logs-service.js"
+import type { NotificationJobRepository } from "../../../repositories/notification-job-repository.js"
+import type { CryptoService } from "../../../services/crypto-service.js"
+import type { NotificationQueue } from "../../../queues/notification-queue.js"
+import type { DeliveryLogsService } from "../../../services/delivery-logs-service.js"
+import type { DeadLetterLogsService } from "../../../services/dead-letter-logs-service.js"
 
-import { NotificationJobService } from "../../services/notification-job-service.js"
-import { make_notification_job_repository } from "../__mocks__/repositories.js"
-import { pool, mock_tx } from "../__mocks__/pool.js"
-import { ApiError } from "../../utils/api-error.js"
+import { NotificationJobService } from "../../../services/notification-job-service.js"
+import { make_notification_job_repository } from "../../__mocks__/repositories.js"
+import { pool, mock_tx } from "../../__mocks__/pool.js"
+import { ApiError } from "../../../utils/api-error.js"
 
 import {
   make_crypto_service,
   make_delivery_logs_service,
   make_dead_letter_logs_service,
   make_notification_queue,
-} from "../__mocks__/services.js"
+} from "../../__mocks__/services.js"
 
 import type {
   PaginatedNotificationJobs,
   Stats,
-} from "../../types/notification-job-type.js"
+} from "../../../types/notification-job-type.js"
 
 const make_job: any = (
   overrides: Partial<ReturnType<typeof make_job>> = {}
