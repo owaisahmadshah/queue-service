@@ -29,7 +29,7 @@ export class DeadLetterLogsService {
     return await this.dead_letter_log_repository.create({
       failure_reason: reason,
       original_job_id: id,
-      channel: "email",
+      channel: job.channel,
       payload: job.payload,
       final_error: reason,
     })
