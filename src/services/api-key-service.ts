@@ -18,9 +18,23 @@ export class ApiKeyService {
     const { key_hash, key_preview, raw_key } =
       this.crypto_service.generate_api_key(this.PREFIX)
 
-    await this.api_key_repository.create(user_id!, key_hash, key_preview, name)
+    const generatedKey = await this.api_key_repository.create(
+      user_id!,
+      key_hash,
+      key_preview,
+      name
+    )
 
-    return raw_key
+    const key = generatedKey.rows[0]
+
+    return {
+      id: key.id,
+      user_id: key.user_id,
+      name: name,
+      created_at: key.created_at,
+      revoked_at: null,
+      key: raw_key,
+    }
   }
 
   async get_user_keys(user_id: string) {

@@ -59,11 +59,29 @@ describe("ApiKeyService", () => {
         key_preview: "prev",
         raw_key: "raw-key",
       })
-      vi.mocked(mocks.api_key_repository.create!).mockResolvedValue({} as any)
+      vi.mocked(mocks.api_key_repository.create!).mockResolvedValue({
+        rows: [
+          {
+            id: "api-key-uuid-123",
+            user_id: "user-uuid-123",
+            name: "my-key",
+            created_at: new Date("2025-01-01T00:00:00Z"),
+            revoked_at: null,
+            key: "raw-key",
+          },
+        ],
+      } as any)
 
       const result = await service.create(input)
 
-      expect(result).toBe("raw-key")
+      expect(result).toMatchObject({
+        id: "api-key-uuid-123",
+        user_id: "user-uuid-123",
+        name: "my-key",
+        created_at: new Date("2025-01-01T00:00:00Z"),
+        revoked_at: null,
+        key: "raw-key",
+      })
       expect(mocks.api_key_repository.create).toHaveBeenCalledWith(
         input.user_id,
         "hash-xyz",
