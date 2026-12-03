@@ -7,6 +7,8 @@ import { DeliveryLogsService } from "../services/delivery-logs-service.js"
 import { WebhookService } from "../services/webhook-service.js"
 import { QUEUE_NAMES } from "../queues/queue-names.js"
 import { PermanentWebhookError } from "../utils/permanent-webhook-error.js"
+import { ApiError } from "../utils/api-error.js"
+import logger from "../utils/logger.js"
 
 @injectable()
 export class WebhookWorker {
@@ -37,15 +39,31 @@ export class WebhookWorker {
           return
         }
 
-        await this.notification_job_service.update_status(job_id, "processing")
-        await this.notification_job_service.increment_attempts(job_id)
+        if (
+          !(await this.run_for_existing_job(job_id, async () => {
+            await this.notification_job_service.update_status(
+              job_id,
+              "processing"
+            )
+            await this.notification_job_service.increment_attempts(job_id)
+          }))
+        ) {
+          return
+        }
 
         const start_time = Date.now()
 
         try {
           await this.webhook_service.send_webhook(job.data.payload)
 
-          await this.notification_job_service.update_status(job_id, "completed")
+          if (
+            !(await this.run_for_existing_job(job_id, () =>
+              this.notification_job_service.update_status(job_id, "completed")
+            ))
+          ) {
+            return
+          }
+
           await this.delivery_logs_service.create_log({
             job_id,
             attempt: job.attemptsMade + 1,
@@ -56,7 +74,14 @@ export class WebhookWorker {
         } catch (error) {
           const is_permanent = error instanceof PermanentWebhookError
 
-          await this.notification_job_service.update_status(job_id, "failed")
+          if (
+            !(await this.run_for_existing_job(job_id, () =>
+              this.notification_job_service.update_status(job_id, "failed")
+            ))
+          ) {
+            return
+          }
+
           await this.delivery_logs_service.create_log({
             job_id,
             attempt: job.attemptsMade + 1,
@@ -85,5 +110,22 @@ export class WebhookWorker {
 
   get instance(): Worker {
     return this.worker
+  }
+
+  private async run_for_existing_job(
+    job_id: string,
+    operation: () => Promise<unknown>
+  ): Promise<boolean> {
+    try {
+      await operation()
+      return true
+    } catch (error) {
+      if (error instanceof ApiError && error.statusCode === 404) {
+        logger.warn(`Notification job ${job_id} no longer exists; skipping`)
+        return false
+      }
+
+      throw error
+    }
   }
 }

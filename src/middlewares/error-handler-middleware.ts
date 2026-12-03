@@ -11,21 +11,34 @@ const error_handler: ErrorRequestHandler = (
   let error = err
 
   if (!(error instanceof ApiError)) {
-    // TODO: Check if the error is thrown by psql if use send 400 else 500
-    const statusCode = error.statusCode ? 400 : 500
-    const message = error.message || "Something went wrong"
+    const postgres_status_codes: Record<string, number> = {
+      "23505": 409,
+      "22P02": 400,
+      "23503": 400,
+    }
+    const has_valid_status_code =
+      typeof error?.statusCode === "number" &&
+      error.statusCode >= 400 &&
+      error.statusCode < 600
+    const status_code = has_valid_status_code
+      ? error.statusCode
+      : (postgres_status_codes[error?.code] ?? 500)
+    const message = error?.message || "Something went wrong"
 
     error = new ApiError(
-      statusCode,
+      status_code,
       message,
-      error?.errors?.errors || [],
-      err.stack
+      error?.errors ?? [],
+      error?.stack
     )
   }
 
   const response = {
-    ...error,
+    statusCode: error.statusCode,
+    data: null,
+    success: false,
     message: error.message,
+    errors: error.errors ?? [],
     ...(process.env.NODE_ENV === "development" ? { stack: error.stack } : {}),
   }
 

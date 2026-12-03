@@ -2,6 +2,7 @@ import { inject, injectable } from "tsyringe"
 import { DeliveryLogsRepository } from "../repositories/delivery-logs-repository.js"
 import type { PaginatedDeliveryLogs } from "../types/delivery-logs-type.js"
 import type { PoolClient } from "pg"
+import { ApiError } from "../utils/api-error.js"
 
 @injectable()
 export class DeliveryLogsService {
@@ -42,7 +43,13 @@ export class DeliveryLogsService {
   }
 
   async get_log_by_id(id: string) {
-    return await this.deliver_log_repository.get_log_by_id(id)
+    const log = await this.deliver_log_repository.get_log_by_id(id)
+
+    if (!log) {
+      throw new ApiError(404, "Delivery log not found")
+    }
+
+    return log
   }
 
   async delete_logs_by_job_id(job_id: string, tx?: PoolClient): Promise<void> {

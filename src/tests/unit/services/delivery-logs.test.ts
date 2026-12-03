@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 import { DeliveryLogsService } from "../../../services/delivery-logs-service.js"
 import { make_delivery_logs_repository } from "../../__mocks__/repositories.js"
 import type { DeliveryLogsRepository } from "../../../repositories/delivery-logs-repository.js"
+import { ApiError } from "../../../utils/api-error.js"
 
 const make_log = (overrides: Record<string, any> = {}) => ({
   id: "log-uuid-123",
@@ -111,14 +112,16 @@ describe("DeliveryLogsService", () => {
       )
     })
 
-    it("should return null when not found", async () => {
+    it("should throw ApiError 404 when not found", async () => {
       vi.mocked(mocks.deliver_log_repository.get_log_by_id!).mockResolvedValue(
         null
       )
 
-      const result = await service.get_log_by_id("wrong-id")
-
-      expect(result).toBeNull()
+      await expect(service.get_log_by_id("wrong-id")).rejects.toThrow(ApiError)
+      await expect(service.get_log_by_id("wrong-id")).rejects.toMatchObject({
+        statusCode: 404,
+        message: "Delivery log not found",
+      })
     })
   })
 

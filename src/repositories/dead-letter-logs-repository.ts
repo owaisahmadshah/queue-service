@@ -87,6 +87,7 @@ export class DeadLetterLogsRepository {
     const query = `
       DELETE FROM dead_letter_logs
       WHERE id = $1
+      RETURNING *
     `
     const results = await pool.query(query, [id])
 

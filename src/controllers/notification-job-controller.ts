@@ -34,6 +34,10 @@ export class NotificationJobController {
       String(req.params.id)
     )
 
+    if (!job) {
+      throw new ApiError(404, "Notification job not found")
+    }
+
     return res.status(200).json(new ApiResponse(200, job))
   })
 

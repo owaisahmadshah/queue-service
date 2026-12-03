@@ -23,7 +23,7 @@ export class DeadLetterLogsService {
     const job = await this.notification_service.get_by_id(id)
 
     if (!job) {
-      throw new Error(`Job with id ${id} not found`)
+      throw new ApiError(404, `Job with id ${id} not found`)
     }
 
     return await this.dead_letter_log_repository.create({
@@ -74,7 +74,14 @@ export class DeadLetterLogsService {
   }
 
   async delete_log_by_job_id(id: string) {
-    await this.delete_log_by_job_id(id)
+    const deleted_log =
+      await this.dead_letter_log_repository.delete_log_by_id(id)
+
+    if (!deleted_log) {
+      throw new ApiError(404, "Dead letter log not found")
+    }
+
+    return deleted_log
   }
 
   async delete_logs_by_job_id(job_id: string, tx?: PoolClient): Promise<void> {

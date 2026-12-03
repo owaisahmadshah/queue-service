@@ -85,7 +85,10 @@ describe("DeadLetterLogsService", () => {
 
       await expect(
         service.move_to_dead_letter_log("wrong-id", "reason")
-      ).rejects.toThrow(Error)
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        message: "Job with id wrong-id not found",
+      })
     })
   })
 
@@ -316,6 +319,33 @@ describe("DeadLetterLogsService", () => {
       expect(
         mocks.dead_letter_log_repository.delete_logs_by_id
       ).toHaveBeenCalledWith("job-uuid-123", undefined)
+    })
+  })
+
+  describe("delete_log_by_job_id", () => {
+    it("should delete and return the log by id", async () => {
+      const log = make_log() as DeadLetterLogResponse
+      vi.mocked(
+        mocks.dead_letter_log_repository.delete_log_by_id!
+      ).mockResolvedValue(log)
+
+      await expect(service.delete_log_by_job_id(log.id)).resolves.toEqual(log)
+      expect(
+        mocks.dead_letter_log_repository.delete_log_by_id
+      ).toHaveBeenCalledWith(log.id)
+    })
+
+    it("should throw ApiError 404 when the log does not exist", async () => {
+      vi.mocked(
+        mocks.dead_letter_log_repository.delete_log_by_id!
+      ).mockResolvedValue(null)
+
+      await expect(
+        service.delete_log_by_job_id("wrong-id")
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        message: "Dead letter log not found",
+      })
     })
   })
 })
