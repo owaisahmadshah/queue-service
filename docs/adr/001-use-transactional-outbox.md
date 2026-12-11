@@ -16,8 +16,8 @@ The current implementation has a dual-write problem. When a job request arrives,
 
 I will implement the **Transactional Outbox** pattern using a polling publisher. Instead of writing directly to Redis during the API request, the service will persist the job and an outbox event in PostgreSQL, and a separate relay process will dispatch it to the queue.
 
-- **Atomic Persistence:** When a job arrives, the API writes to both the `jobs` table and the `outbox_jobs` table within a single PostgreSQL transaction.
-- **Scheduled Polling:** A background relay polls `outbox_jobs` for unpublished rows (using `FOR UPDATE SKIP LOCKED` to prevent concurrent relay workers from claiming the same row), pushes them to BullMQ using the job ID as a deterministic `jobId`, and marks the outbox rows as published.
+- **Atomic Persistence:** When a job arrives, the API writes to both the `notification_jobs` table and the `outbox_jobs` table within a single PostgreSQL transaction.
+- **Scheduled Polling:** A background relay polls `outbox_jobs` for `pending` rows (using `FOR UPDATE SKIP LOCKED` so concurrent relay instances never claim the same row), pushes them to BullMQ using the job ID as a deterministic `jobId`, and marks the rows `processed`.
 
 ## Alternatives Considered
 
@@ -30,3 +30,4 @@ I will implement the **Transactional Outbox** pattern using a polling publisher.
 - **Increased Complexity:** I have to maintain an additional table, build and monitor the relay loop, and handle relay retries and failures cleanly.
 - **Duplicate Execution:** While passing a deterministic `jobId` to BullMQ prevents duplicate entries from sitting in the queue simultaneously, a job can still execute twice if a worker completes the side effect (e.g., sending an email) and crashes before acknowledging the job. Downstream handlers still require idempotency.
 - **Outbox Cleanup:** Without a retention strategy, `outbox_jobs` will grow indefinitely and degrade query performance. I will need a scheduled cleanup job to delete or archive published rows after a safe retention window.
+- **Open Transaction During Dispatch:** The relay keeps its database transaction (and the row locks from `FOR UPDATE SKIP LOCKED`) open while it enqueues jobs to Redis. If Redis becomes slow or hangs, those locks and that connection stay held until the call times out or fails. I will keep batches small and add a timeout on the enqueue calls to limit this.
