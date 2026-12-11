@@ -13,7 +13,10 @@ import type { PoolClient } from "pg"
 
 @injectable()
 export class NotificationJobRepository {
-  async create(data: DBNotificationJob): Promise<NotificationJobResponse> {
+  async create(
+    data: DBNotificationJob,
+    tx?: PoolClient
+  ): Promise<NotificationJobResponse> {
     const query = `
       INSERT INTO notification_jobs (
         channel, user_id, payload, priority, status, 
@@ -34,7 +37,9 @@ export class NotificationJobRepository {
       data.max_attempts ?? DEF_MAX_ATTEMPTS,
     ]
 
-    const { rows } = await pool.query(query, values)
+    const executer = tx || pool
+
+    const { rows } = await executer.query(query, values)
     return rows[0]
   }
 

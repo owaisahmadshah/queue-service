@@ -1,4 +1,4 @@
-import { Pool } from "pg"
+import { Pool, type PoolClient } from "pg"
 
 import { env } from "../config/env.js"
 
@@ -9,3 +9,20 @@ export const pool = new Pool({
   password: env.POSTGRES_PASSWORD,
   port: env.POSTGRES_PORT,
 })
+
+export async function with_transaction<T>(
+  fn: (tx: PoolClient) => Promise<T>
+): Promise<T> {
+  const tx = await pool.connect()
+  try {
+    await tx.query("BEGIN")
+    const result = await fn(tx)
+    await tx.query("COMMIT")
+    return result
+  } catch (error) {
+    await tx.query("ROLLBACK")
+    throw error
+  } finally {
+    tx.release()
+  }
+}

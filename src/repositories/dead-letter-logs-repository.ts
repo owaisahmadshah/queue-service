@@ -95,19 +95,19 @@ export class DeadLetterLogsRepository {
   }
 
   async delete_logs_by_id(
-    id: string,
+    original_job_id: string,
     tx?: PoolClient
   ): Promise<DeadLetterLogResponse | null> {
     const query = `
-      DELETE
-      FROM dead_letter_logs
-      WHERE id = $1
-      RETURNING *
-    `
+    DELETE
+    FROM dead_letter_logs
+    WHERE original_job_id = $1
+    RETURNING *
+  `
 
     const executer = tx || pool
 
-    const results = await executer.query(query, [id])
+    const results = await executer.query(query, [original_job_id])
 
     return results.rows[0] || null
   }
