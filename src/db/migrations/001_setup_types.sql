@@ -11,3 +11,9 @@ DO $$ BEGIN
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
+
+DO $$ BEGIN
+    CREATE TYPE outbox_status AS ENUM ('pending', 'processed');
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
