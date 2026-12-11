@@ -14,7 +14,8 @@ import { ApiError } from "../utils/api-error.js"
 import { NotificationQueue } from "../queues/notification-queue.js"
 import { DeliveryLogsService } from "./delivery-logs-service.js"
 import { DeadLetterLogsService } from "./dead-letter-logs-service.js"
-import { pool } from "../db/pool.js"
+import { pool, with_transaction } from "../db/pool.js"
+import { OutboxRepository } from "../repositories/outbox-jobs-repository.js"
 
 @injectable()
 export class NotificationJobService {
@@ -28,7 +29,9 @@ export class NotificationJobService {
     @inject(DeliveryLogsService)
     private delivery_logs_service: DeliveryLogsService,
     @inject(DeadLetterLogsService)
-    private dead_letter_logs_service: DeadLetterLogsService
+    private dead_letter_logs_service: DeadLetterLogsService,
+    @inject(OutboxRepository)
+    private outbox_repository: OutboxRepository
   ) {}
 
   async create(
@@ -61,32 +64,19 @@ export class NotificationJobService {
       }
     }
 
-    const created_job = await this.notification_job_repository.create({
-      ...data,
-      user_id: data.user_id!,
-      request_hash: current_request_hash,
-      status: "pending",
+    const created_job = await with_transaction(async (tx) => {
+      const job = await this.notification_job_repository.create(
+        {
+          ...data,
+          user_id: data.user_id!,
+          request_hash: current_request_hash,
+          status: "pending",
+        },
+        tx
+      )
+      await this.outbox_repository.create(job.id, tx)
+      return job
     })
-
-    const payload: Partial<NotificationJobResponse> = {
-      id: created_job.id,
-      channel: created_job.channel,
-      payload: created_job.payload,
-      priority: created_job.priority,
-    }
-
-    const job_options: JobsOptions = {
-      attempts: created_job.max_attempts,
-      backoff: {
-        type: "exponential",
-        delay: 60000, // 1 minute
-      },
-      jobId: created_job.id,
-    }
-
-    if (created_job.channel === "email") {
-      await this.notification_queue.add_email_job(payload, job_options)
-    }
 
     return created_job
   }

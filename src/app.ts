@@ -54,6 +54,7 @@ import { DeliveryLogsRouter } from "./routes/delivery-logs-route.js"
 import { DeadLetterLogsRouter } from "./routes/dead-letter-logs-route.js"
 import { GracefulShutDown } from "./services/graceful-shutdown-service.js"
 import { WebhookWorker } from "./workers/webhook-worker.js"
+import { OutboxRelay } from "./workers/outbox-relay.js"
 import { redis_connection } from "./config/redis.js"
 import { pool } from "./db/pool.js"
 
@@ -68,8 +69,14 @@ const shutdown = new GracefulShutDown()
 const notification_queue = container.resolve(NotificationQueue)
 const email_worker = container.resolve(EmailWorker)
 const webhook_worker = container.resolve(WebhookWorker)
+const outbox_relay = container.resolve(OutboxRelay)
 container.resolve(QueueEvents)
 
+if (process.env.NODE_ENV !== "test") {
+  outbox_relay.start()
+}
+
+shutdown.register_relay(outbox_relay)
 shutdown.register_worker(email_worker.instance)
 shutdown.register_worker(webhook_worker.instance)
 notification_queue.instances().forEach((q) => shutdown.register_queue(q))
