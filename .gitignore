@@ -72,3 +72,4 @@ jest-coverage/
 *.sublime-project
 
 #some random files
+docs/adr/template.md
