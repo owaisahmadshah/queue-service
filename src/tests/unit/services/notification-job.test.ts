@@ -7,7 +7,10 @@ import type { DeliveryLogsService } from "../../../services/delivery-logs-servic
 import type { DeadLetterLogsService } from "../../../services/dead-letter-logs-service.js"
 
 import { NotificationJobService } from "../../../services/notification-job-service.js"
-import { make_notification_job_repository } from "../../__mocks__/repositories.js"
+import {
+  make_notification_job_repository,
+  make_outbox_repository,
+} from "../../__mocks__/repositories.js"
 import { pool, mock_tx } from "../../__mocks__/pool.js"
 import { ApiError } from "../../../utils/api-error.js"
 
@@ -22,6 +25,7 @@ import type {
   PaginatedNotificationJobs,
   Stats,
 } from "../../../types/notification-job-type.js"
+import type { OutboxRepository } from "../../../repositories/outbox-jobs-repository.js"
 
 const make_job: any = (
   overrides: Partial<ReturnType<typeof make_job>> = {}
@@ -60,6 +64,7 @@ const make_mocks = () => ({
   notification_queue: make_notification_queue(),
   delivery_logs_service: make_delivery_logs_service(),
   dead_letter_logs_service: make_dead_letter_logs_service(),
+  outbox_repository: make_outbox_repository(),
 })
 
 const make_service = (mocks: ReturnType<typeof make_mocks>) => {
@@ -68,7 +73,8 @@ const make_service = (mocks: ReturnType<typeof make_mocks>) => {
     mocks.crypto_service as CryptoService,
     mocks.notification_queue as NotificationQueue,
     mocks.delivery_logs_service as DeliveryLogsService,
-    mocks.dead_letter_logs_service as DeadLetterLogsService
+    mocks.dead_letter_logs_service as DeadLetterLogsService,
+    mocks.outbox_repository as OutboxRepository
   )
 }
 
@@ -95,9 +101,7 @@ describe("NotificationJobService", () => {
       vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
         created_job
       )
-      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.outbox_repository.create!).mockResolvedValue({} as any)
 
       const result = await service.create(input)
 
@@ -110,10 +114,13 @@ describe("NotificationJobService", () => {
           payload: input.payload,
           status: "pending", // service must always set this
           request_hash: "hash-xyz", // hash from crypto service
-        })
+        }),
+        mock_tx
       )
-
-      expect(mocks.notification_queue.add_email_job).toHaveBeenCalledOnce()
+      expect(mocks.outbox_repository.create!).toHaveBeenCalledWith(
+        created_job.id,
+        mock_tx
+      )
     })
 
     it("should return existing job when idempotency key and payload hash match", async () => {
@@ -132,7 +139,7 @@ describe("NotificationJobService", () => {
       expect(result).toEqual(existing_job)
 
       expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
-      expect(mocks.notification_queue.add_email_job).not.toHaveBeenCalled()
+      expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
     })
 
     it("should throw 409 when idempotency key exists but payload hash differs", async () => {
@@ -152,61 +159,6 @@ describe("NotificationJobService", () => {
       })
 
       expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
-    })
-
-    it("should enqueue to email queue when channel is email", async () => {
-      const input = make_create_input({ channel: "email" })
-      const created_job = make_job({ channel: "email" })
-
-      vi.mocked(
-        mocks.crypto_service.gen_idempotency_key_fingerprint!
-      ).mockReturnValue("hash-xyz")
-      vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
-      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
-        created_job
-      )
-      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
-        {} as any
-      )
-
-      await service.create(input)
-
-      expect(mocks.notification_queue.add_email_job).toHaveBeenCalledOnce()
-      expect(mocks.notification_queue.add_webhook_job).not.toHaveBeenCalled()
-    })
-
-    it("should pass correct job options to the queue including jobId and max_attempts", async () => {
-      const input = make_create_input({ max_attempts: 5 })
-      const created_job = make_job({ id: "job-uuid-123", max_attempts: 5 })
-
-      vi.mocked(
-        mocks.crypto_service.gen_idempotency_key_fingerprint!
-      ).mockReturnValue("hash-xyz")
-      vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
-      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
-        created_job
-      )
-      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
-        {} as any
-      )
-
-      await service.create(input)
-
-      expect(mocks.notification_queue.add_email_job).toHaveBeenCalledWith(
-        expect.objectContaining({
-          id: "job-uuid-123",
-          channel: "email",
-        }),
-        expect.objectContaining({
-          attempts: 5,
-          jobId: "job-uuid-123",
-          backoff: expect.objectContaining({ type: "exponential" }),
-        })
-      )
     })
 
     it("should generate fingerprint from channel, payload, priority, and user_id", async () => {

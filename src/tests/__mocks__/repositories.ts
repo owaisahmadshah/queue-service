@@ -5,6 +5,7 @@ import type { DeliveryLogsRepository } from "../../repositories/delivery-logs-re
 import type { DeadLetterLogsRepository } from "../../repositories/dead-letter-logs-repository.js"
 import type { UserRepository } from "../../repositories/user-repository.js"
 import type { ApiKeyRepository } from "../../repositories/api-key-repository.js"
+import type { OutboxRepository } from "../../repositories/outbox-jobs-repository.js"
 
 export const make_notification_job_repository =
   (): Partial<NotificationJobRepository> => ({
@@ -18,6 +19,13 @@ export const make_notification_job_repository =
     delete_job: vi.fn(),
     get_stats: vi.fn(),
   })
+
+export const make_outbox_repository = (): Partial<OutboxRepository> => ({
+  create: vi.fn(),
+  claim_pending: vi.fn(),
+  mark_processed: vi.fn(),
+  delete_processed_older_than: vi.fn(),
+})
 
 export const make_delivery_logs_repository =
   (): Partial<DeliveryLogsRepository> => ({
