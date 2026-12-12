@@ -48,7 +48,7 @@ The part of this project I care most about is what happens when something fails 
 
 Processed outbox rows are deleted by the relay after 24 hours so the table does not grow forever.
 
-**Current deployment shape:** the API, workers, and relay run in one process. The relay is safe to run in several instances, so splitting it out later is a configuration change rather than a redesign.
+**Current deployment shape:** the API (`src/entrypoints/api.ts`), workers (`src/entrypoints/worker.ts`), and outbox relay (`src/entrypoints/relay.ts`) run as separate processes from a single codebase (see [ADR-002](docs/adr/002-run-api-worker-relay-as-separate-processes.md)). Each scales and restarts independently.
 
 ---
 
@@ -150,8 +150,8 @@ docker compose up -d
 # 2. Run database migrations
 pnpm migrate
 
-# 3. Start the development server (API, workers, and relay in one process)
-pnpm dev
+# 3. Start API, workers, and relay together for local development
+pnpm dev:all
 ```
 
 The server starts on `http://localhost:3030` by default.
@@ -193,7 +193,7 @@ Most endpoints require a JWT access token in an HttpOnly cookie, set automatical
 Job creation uses an **API key** instead, sent in the `x-api-key` header:
 
 ```
-x-api-key: qs_your_api_key_here
+x-api-key: ntfy_your_api_key_here
 ```
 
 ### Health
@@ -323,6 +323,7 @@ The service guarantees at-least-once delivery. The outbox ensures that an accept
 Significant decisions are recorded in `docs/adr/`.
 
 - [ADR-001: Use the transactional outbox for reliable queue dispatch](docs/adr/001-use-transactional-outbox.md)
+- [ADR-002: Run the API, worker, and relay as separate processes](docs/adr/002-run-api-worker-relay-as-separate-processes.md)
 
 ---
 
@@ -342,8 +343,15 @@ Every dependency is mocked, so these tests run without Docker. Integration tests
 ## Scripts
 
 ```bash
-pnpm dev            # development server with hot reload
-pnpm build          # type check with TypeScript
+pnpm dev:all        # run API, workers, and relay concurrently with hot reload
+pnpm dev            # API server only (hot reload)
+pnpm worker:dev     # email and webhook workers only (hot reload)
+pnpm relay:dev      # outbox relay only (hot reload)
+pnpm build          # compile TypeScript to dist/
+pnpm typecheck      # type check without emitting files
+pnpm start          # start compiled API server
+pnpm start:worker   # start compiled workers
+pnpm start:relay    # start compiled outbox relay
 pnpm migrate        # run database migrations
 pnpm test           # run all tests
 pnpm format         # format code with Prettier
@@ -358,7 +366,6 @@ What I know is missing, and what I plan to do about it:
 
 - **Integration tests** with real PostgreSQL and Redis: kill a worker mid-job, restart Redis during load, and send duplicate requests concurrently
 - **Race-proof idempotency**: the unique index already prevents duplicates, but concurrent identical requests should resolve to the existing job instead of returning an error
-- **Separate API and worker processes** so each can scale and deploy independently
 - **Webhook hardening**: signed payloads and protection against requests to private network addresses
 - **Pluggable email providers** behind a common channel interface
 - **Readiness checks and metrics**: the health endpoint only reports liveness today
