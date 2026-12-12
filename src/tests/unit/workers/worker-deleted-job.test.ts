@@ -75,14 +75,16 @@ describe("workers handling deleted jobs", () => {
           notification_job_service as any,
           delivery_logs_service as any,
           channel_service as any,
-          {} as Redis
+          {} as Redis,
+          {} as any
         )
       } else {
         new WebhookWorker(
           notification_job_service as any,
           delivery_logs_service as any,
           channel_service as any,
-          {} as Redis
+          {} as Redis,
+          {} as any
         )
       }
 

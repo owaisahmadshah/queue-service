@@ -8,6 +8,7 @@ import { DeliveryLogsService } from "../services/delivery-logs-service.js"
 import { EmailService } from "../services/email-service.js"
 import { ApiError } from "../utils/api-error.js"
 import logger from "../utils/logger.js"
+import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
 
 @injectable()
 export class EmailWorker {
@@ -21,7 +22,9 @@ export class EmailWorker {
     @inject(EmailService)
     private email_service: EmailService,
     @inject("RedisClient")
-    private redis_connection: Redis
+    private redis_connection: Redis,
+    @inject(DeadLetterLogsService)
+    private dead_letter_logs_service: DeadLetterLogsService
   ) {
     this.worker = new Worker(
       QUEUE_NAMES.EMAIL,
@@ -84,14 +87,21 @@ export class EmailWorker {
             return
           }
 
+          const message =
+            error instanceof Error ? error.message : "Unknown error"
+
           await this.delivery_logs_service.create_log({
             job_id,
             attempt: job.attemptsMade + 1,
             status: "failed",
-            error: error instanceof Error ? error.message : "Unknown error",
+            error: message,
             duration_ms: Date.now() - start_time,
             attempted_at: new Date(),
           })
+
+          if (job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)) {
+            await this.dead_letter(job_id, message)
+          }
 
           throw error
         }
@@ -121,5 +131,15 @@ export class EmailWorker {
 
       throw error
     }
+  }
+
+  private async dead_letter(job_id: string, reason: string) {
+    await this.run_for_existing_job(job_id, async () => {
+      await this.dead_letter_logs_service.move_to_dead_letter_log(
+        job_id,
+        reason
+      )
+      await this.notification_job_service.update_status(job_id, "dead")
+    })
   }
 }

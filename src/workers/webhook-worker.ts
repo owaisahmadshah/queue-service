@@ -9,6 +9,7 @@ import { QUEUE_NAMES } from "../queues/queue-names.js"
 import { PermanentWebhookError } from "../utils/permanent-webhook-error.js"
 import { ApiError } from "../utils/api-error.js"
 import logger from "../utils/logger.js"
+import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
 
 @injectable()
 export class WebhookWorker {
@@ -22,7 +23,9 @@ export class WebhookWorker {
     @inject(WebhookService)
     private webhook_service: WebhookService,
     @inject("RedisClient")
-    private redis_connection: Redis
+    private redis_connection: Redis,
+    @inject(DeadLetterLogsService)
+    private dead_letter_logs_service: DeadLetterLogsService
   ) {
     this.worker = new Worker(
       QUEUE_NAMES.WEBHOOK,
@@ -82,21 +85,27 @@ export class WebhookWorker {
             return
           }
 
+          const message =
+            error instanceof Error ? error.message : "Unknown error"
+
           await this.delivery_logs_service.create_log({
             job_id,
             attempt: job.attemptsMade + 1,
             status: "failed",
-            error: error instanceof Error ? error.message : "Unknown error",
+            error: message,
             duration_ms: Date.now() - start_time,
             attempted_at: new Date(),
           })
 
+          if (
+            is_permanent ||
+            job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)
+          ) {
+            await this.dead_letter(job_id, message)
+          }
+
           if (is_permanent) {
-            throw new UnrecoverableError(
-              error instanceof Error
-                ? error.message
-                : "Permanent webhook failure"
-            )
+            throw new UnrecoverableError(message)
           }
 
           throw error
@@ -127,5 +136,15 @@ export class WebhookWorker {
 
       throw error
     }
+  }
+
+  private async dead_letter(job_id: string, reason: string) {
+    await this.run_for_existing_job(job_id, async () => {
+      await this.dead_letter_logs_service.move_to_dead_letter_log(
+        job_id,
+        reason
+      )
+      await this.notification_job_service.update_status(job_id, "dead")
+    })
   }
 }
