@@ -160,8 +160,11 @@ export class NotificationJobService {
         "Cannot delete a job that is currently processing"
       )
     }
+
     if (job.channel === "email") {
       await this.notification_queue.remove_email_job(id)
+    } else {
+      await this.notification_queue.remove_webhook_job(id)
     }
 
     const tx = await pool.connect()

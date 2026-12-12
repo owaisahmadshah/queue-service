@@ -108,6 +108,7 @@ src/
 ├── containers/     dependency injection wiring
 ├── controllers/    HTTP handlers
 ├── db/             connection pool, migrations
+├── entrypoints/    process entry points (api, worker, relay)
 ├── middlewares/    auth, API key, rate limiter, validation, errors
 ├── queues/         BullMQ queues and queue events
 ├── repositories/   SQL access, including the outbox repository
