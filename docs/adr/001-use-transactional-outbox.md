@@ -10,7 +10,6 @@ The current implementation has a dual-write problem. When a job request arrives,
 ### How it breaks
 
 - **Database succeeds, queue fails:** If the process crashes or Redis is unreachable after the database commit, the job remains stuck in PostgreSQL as `pending` forever and is never processed.
-- **Queue succeeds, database fails:** If the job is enqueued before the database transaction commits and the transaction rolls back, a worker receives a job ID that does not exist in the database.
 
 ## Decision
 
@@ -21,7 +20,7 @@ I will implement the **Transactional Outbox** pattern using a polling publisher.
 
 ## Alternatives Considered
 
-- **Sweeper / Reaper:** A periodic worker that scans the `jobs` table for `pending` rows older than a set threshold and re-enqueues them. I rejected this because it couples business state with dispatch state and creates a trade-off between slow recovery (high timeout) and duplicate dispatch during traffic spikes (low timeout).
+- **Sweeper / Reaper:** A periodic worker that scans the `notification_jobs` table for `pending` rows older than a set threshold and re-enqueues them. I rejected this because it couples business state with dispatch state and creates a trade-off between slow recovery (high timeout) and duplicate dispatch during traffic spikes (low timeout).
 
 ## Consequences
 
@@ -37,5 +36,5 @@ I will implement the **Transactional Outbox** pattern using a polling publisher.
 
 - **Increased Complexity:** I have to maintain an additional table, build and monitor the relay loop, and handle relay retries and failures cleanly.
 - **Duplicate Execution:** While passing a deterministic `jobId` to BullMQ prevents duplicate entries from sitting in the queue simultaneously, a job can still execute twice if a worker completes the side effect (e.g., sending an email) and crashes before acknowledging the job. Downstream handlers still require idempotency.
-- **Outbox Cleanup:** Without a retention strategy, `outbox_jobs` will grow indefinitely and degrade query performance. I will need a scheduled cleanup job to delete or archive published rows after a safe retention window.
+- **Outbox Cleanup:** Without a retention strategy, `outbox_jobs` will grow indefinitely and degrade query performance. I will need a scheduled cleanup job to delete or archive processed rows after a safe retention window.
 - **Open Transaction During Dispatch:** The relay keeps its database transaction (and the row locks from `FOR UPDATE SKIP LOCKED`) open while it enqueues jobs to Redis. If Redis becomes slow or hangs, those locks and that connection stay held until the call times out or fails. I will keep batches small and add a timeout on the enqueue calls to limit this.
