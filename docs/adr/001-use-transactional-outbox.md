@@ -25,6 +25,14 @@ I will implement the **Transactional Outbox** pattern using a polling publisher.
 
 ## Consequences
 
+### Positive
+
+- **No Lost Jobs:** Once the transaction commits, the job is guaranteed to reach the queue, even if the API or Redis fails right after.
+- **API Independent of Redis:** The API only writes to PostgreSQL when accepting a job, so it keeps accepting jobs while Redis is down. The relay catches up once Redis returns.
+- **Dispatch State Is Visible:** Pending and processed outbox rows can be inspected with plain SQL, which makes debugging and monitoring easier.
+- **Safe Horizontal Scaling:** `FOR UPDATE SKIP LOCKED` lets multiple relay instances run without claiming the same row.
+- **Business and Dispatch State Stay Separate:** `notification_jobs` holds what the job is, and `outbox_jobs` holds whether it has been dispatched, so a slow-dispatch problem never corrupts business state.
+
 ### Negative / Trade-offs
 
 - **Increased Complexity:** I have to maintain an additional table, build and monitor the relay loop, and handle relay retries and failures cleanly.
