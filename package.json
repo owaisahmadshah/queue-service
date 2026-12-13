@@ -1,6 +1,6 @@
 {
   "name": "queue-service",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Scalable background task processing engine for reliable notification delivery using BullMQ, Redis, and PostgreSQL.",
   "type": "module",
   "main": "src/entrypoints/api.ts",
