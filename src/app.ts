@@ -49,12 +49,14 @@ import { ApiKeyRouter } from "./routes/api-key-route.js"
 import { NotificationJobRouter } from "./routes/notification-job-route.js"
 import { DeliveryLogsRouter } from "./routes/delivery-logs-route.js"
 import { DeadLetterLogsRouter } from "./routes/dead-letter-logs-route.js"
+import { EmailProviderRouter } from "./routes/email-provider-route.js"
 
 const user_router = container.resolve(UserRouter)
 const api_key_router = container.resolve(ApiKeyRouter)
 const notification_job_router = container.resolve(NotificationJobRouter)
 const delivery_logs_router = container.resolve(DeliveryLogsRouter)
 const dead_letter_logs_router = container.resolve(DeadLetterLogsRouter)
+const email_provider_router = container.resolve(EmailProviderRouter)
 
 app.use("/api/v1/health", health_router)
 app.use("/api/v1/user", user_router.router)
@@ -62,6 +64,7 @@ app.use("/api/v1/api-key", api_key_router.router)
 app.use("/api/v1/notification-jobs", notification_job_router.router)
 app.use("/api/v1/delivery-logs", delivery_logs_router.router)
 app.use("/api/v1/dead-letter-logs", dead_letter_logs_router.router)
+app.use("/api/v1/email-provider", email_provider_router.router)
 
 import { error_handler } from "./middlewares/error-handler-middleware.js"
 
