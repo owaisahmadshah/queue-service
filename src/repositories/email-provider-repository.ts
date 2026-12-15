@@ -4,6 +4,7 @@ import type {
   DBEmailProvider,
   EmailProvider,
   EmailProviderResponse,
+  EmailProviderType,
 } from "../types/email-provider-type.js"
 import { pool } from "../db/pool.js"
 
@@ -58,16 +59,28 @@ export class EmailProviderRepository {
   async find_default_by_user_id(
     user_id: string,
     tx?: PoolClient
-  ): Promise<string | null> {
+  ): Promise<{
+    encrypted_api_key: string
+    provider: EmailProviderType
+    default_from_email: string
+  } | null> {
     const query = `
-      SELECT encrypted_api_key
+      SELECT encrypted_api_key, provider, default_from_email
       FROM email_providers
       WHERE user_id = $1 AND is_default = TRUE
       LIMIT 1
     `
     const executor = this.get_tx(tx)
     const { rows } = await executor.query(query, [user_id])
-    return rows[0]?.encrypted_api_key ?? null
+    return rows[0] ?? null
+  }
+
+  async unset_default(user_id: string, tx?: PoolClient): Promise<void> {
+    const executor = this.get_tx(tx)
+    await executor.query(
+      `UPDATE email_providers SET is_default = FALSE, updated_at = NOW() WHERE user_id = $1 AND is_default = TRUE`,
+      [user_id]
+    )
   }
 
   async list_by_user_id(
