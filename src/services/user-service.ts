@@ -15,7 +15,12 @@ import { ApiError } from "../utils/api-error.js"
 import { TokenService } from "./token-service.js"
 import { CryptoService } from "./crypto-service.js"
 import { RedisService } from "./redis-service.js"
-import { NotificationJobService } from "./notification-job-service.js"
+import { EmailService } from "./email-service.js"
+import {
+  password_reset_otp_template,
+  verification_otp_template,
+  welcome_email_template,
+} from "../utils/email-templates.js"
 
 @injectable()
 export class UserService {
@@ -24,8 +29,7 @@ export class UserService {
     @inject(TokenService) private token_service: TokenService,
     @inject(CryptoService) private crypto_service: CryptoService,
     @inject(RedisService) private redis_service: RedisService,
-    @inject(NotificationJobService)
-    private notification_job_service: NotificationJobService
+    @inject(EmailService) private email_service: EmailService
   ) {}
 
   async create_user(user_data: CreateUser) {
@@ -50,31 +54,21 @@ export class UserService {
 
     await this.redis_service.set_otp(created_user.email, otp)
 
-    this.notification_job_service.create({
-      idempotency_key: `welcome-email:${created_user.email}:${Date.now()}`,
-      channel: "email",
-      user_id: created_user.id,
-      priority: 100,
-      max_attempts: 5,
-      payload: {
-        to: created_user.email,
-        subject: "Welcome to Our Service",
-        html: `<p>Hello ${created_user.email}, welcome to our service!</p>`,
-      },
-    })
+    const welcome_email = welcome_email_template(created_user.email)
+    const verification_email = verification_otp_template(otp)
 
-    this.notification_job_service.create({
-      idempotency_key: `otp-generation:${created_user.email}:${Date.now()}`,
-      channel: "email",
-      user_id: created_user.id,
-      priority: 100,
-      max_attempts: 5,
-      payload: {
-        to: created_user.email,
-        subject: "Your Verification Code",
-        html: `<h1>Verify Your Account</h1><p>Your one-time code is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
-      },
-    })
+    await Promise.all([
+      this.email_service.send_email(
+        created_user.email,
+        welcome_email.subject,
+        welcome_email.html
+      ),
+      this.email_service.send_email(
+        created_user.email,
+        verification_email.subject,
+        verification_email.html
+      ),
+    ])
 
     return created_user
   }
@@ -91,18 +85,13 @@ export class UserService {
 
       await this.redis_service.set_otp(user.email, otp)
 
-      await this.notification_job_service.create({
-        idempotency_key: `otp-generation:${user.email}:${Date.now()}`,
-        channel: "email",
-        user_id: user.id,
-        priority: 100,
-        max_attempts: 5,
-        payload: {
-          to: user.email,
-          subject: "Your Verification Code",
-          html: `<h1>Verify Your Account</h1><p>Your one-time code is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
-        },
-      })
+      const verification_email = verification_otp_template(otp)
+
+      await this.email_service.send_email(
+        user.email,
+        verification_email.subject,
+        verification_email.html
+      )
 
       throw new ApiError(403, "Account is not verified")
     }
@@ -178,18 +167,13 @@ export class UserService {
     const otp = this.crypto_service.gen_numeric_otp()
     await this.redis_service.set_otp(user.email, otp)
 
-    await this.notification_job_service.create({
-      idempotency_key: `otp-generation:${user.email}:${Date.now()}`,
-      channel: "email",
-      user_id: user.id,
-      priority: 100,
-      max_attempts: 5,
-      payload: {
-        to: user.email,
-        subject: "Your Verification Code",
-        html: `<h1>Verify Your Account</h1><p>Your one-time code is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
-      },
-    })
+    const verification_email = verification_otp_template(otp)
+
+    await this.email_service.send_email(
+      user.email,
+      verification_email.subject,
+      verification_email.html
+    )
 
     return { message: "Verification OTP resent successfully" }
   }
@@ -204,18 +188,13 @@ export class UserService {
     const otp = this.crypto_service.gen_numeric_otp()
     await this.redis_service.set_otp(user.email, otp)
 
-    await this.notification_job_service.create({
-      idempotency_key: `password-reset-otp:${user.email}:${Date.now()}`,
-      channel: "email",
-      user_id: user.id,
-      priority: 100,
-      max_attempts: 5,
-      payload: {
-        to: user.email,
-        subject: "Your Password Reset Code",
-        html: `<h1>Password Reset Request</h1><p>Your one-time code to reset your password is <strong>${otp}</strong>. It will expire in 5 minutes.</p>`,
-      },
-    })
+    const reset_email = password_reset_otp_template(otp)
+
+    await this.email_service.send_email(
+      user.email,
+      reset_email.subject,
+      reset_email.html
+    )
 
     return { message: "Password reset OTP sent successfully" }
   }
