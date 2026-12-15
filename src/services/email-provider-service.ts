@@ -25,10 +25,10 @@ export class EmailProviderService {
 
     return await with_transaction(async (tx) => {
       const existing = await this.repo.list_by_user_id(data.user_id!, tx)
-      // TODO: Check if the is_default is boolean after transform in body.validated
-      const corrected_is_default =
-        (is_default as unknown) === "true" || is_default === true
-      const should_be_default = corrected_is_default ?? existing.length === 0
+      const should_be_default =
+        is_default === undefined
+          ? existing.length === 0
+          : (is_default as unknown) === "true" || is_default === true
 
       if (should_be_default) {
         // Clear any existing default before inserting a new default row
