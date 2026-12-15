@@ -5,6 +5,8 @@ import type { CryptoService } from "../../../services/crypto-service.js"
 import type { NotificationQueue } from "../../../queues/notification-queue.js"
 import type { DeliveryLogsService } from "../../../services/delivery-logs-service.js"
 import type { DeadLetterLogsService } from "../../../services/dead-letter-logs-service.js"
+import type { OutboxRepository } from "../../../repositories/outbox-jobs-repository.js"
+import type { EmailProviderService } from "../../../services/email-provider-service.js"
 
 import { NotificationJobService } from "../../../services/notification-job-service.js"
 import {
@@ -19,13 +21,13 @@ import {
   make_delivery_logs_service,
   make_dead_letter_logs_service,
   make_notification_queue,
+  make_email_provider_service,
 } from "../../__mocks__/services.js"
 
 import type {
   PaginatedNotificationJobs,
   Stats,
 } from "../../../types/notification-job-type.js"
-import type { OutboxRepository } from "../../../repositories/outbox-jobs-repository.js"
 
 const make_job: any = (
   overrides: Partial<ReturnType<typeof make_job>> = {}
@@ -65,6 +67,7 @@ const make_mocks = () => ({
   delivery_logs_service: make_delivery_logs_service(),
   dead_letter_logs_service: make_dead_letter_logs_service(),
   outbox_repository: make_outbox_repository(),
+  email_provider_service: make_email_provider_service(),
 })
 
 const make_service = (mocks: ReturnType<typeof make_mocks>) => {
@@ -74,7 +77,8 @@ const make_service = (mocks: ReturnType<typeof make_mocks>) => {
     mocks.notification_queue as NotificationQueue,
     mocks.delivery_logs_service as DeliveryLogsService,
     mocks.dead_letter_logs_service as DeadLetterLogsService,
-    mocks.outbox_repository as OutboxRepository
+    mocks.outbox_repository as OutboxRepository,
+    mocks.email_provider_service as EmailProviderService
   )
 }
 
@@ -85,10 +89,17 @@ describe("NotificationJobService", () => {
   beforeEach(() => {
     mocks = make_mocks()
     service = make_service(mocks)
+    vi.mocked(
+      mocks.email_provider_service.find_default_by_user_id!
+    ).mockResolvedValue({
+      api_key: "re_test_key",
+      provider: "resend",
+      default_from_email: "noreply@example.com",
+    })
   })
 
   describe("create", () => {
-    it("should create a new job and enqueue it when no duplicate exists", async () => {
+    it("should create a new job and write outbox row when no duplicate exists", async () => {
       const input = make_create_input()
       const created_job = make_job()
 
@@ -101,7 +112,7 @@ describe("NotificationJobService", () => {
       vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
         created_job
       )
-      vi.mocked(mocks.outbox_repository.create!).mockResolvedValue({} as any)
+      vi.mocked(mocks.outbox_repository.create!).mockResolvedValue()
 
       const result = await service.create(input)
 
@@ -112,15 +123,66 @@ describe("NotificationJobService", () => {
           user_id: input.user_id,
           channel: input.channel,
           payload: input.payload,
-          status: "pending", // service must always set this
-          request_hash: "hash-xyz", // hash from crypto service
+          status: "pending",
+          request_hash: "hash-xyz",
         }),
         mock_tx
       )
-      expect(mocks.outbox_repository.create!).toHaveBeenCalledWith(
+      expect(mocks.outbox_repository.create).toHaveBeenCalledWith(
         created_job.id,
         mock_tx
       )
+    })
+
+    it("should throw 400 when creating an email job without a default provider", async () => {
+      const input = make_create_input({ channel: "email" })
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(
+        mocks.email_provider_service.find_default_by_user_id!
+      ).mockResolvedValue(null)
+
+      await expect(service.create(input)).rejects.toMatchObject({
+        statusCode: 400,
+        message: "No default email provider configured for this account",
+      })
+
+      expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
+      expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
+    })
+
+    it("should allow webhook jobs without a default email provider", async () => {
+      const input = make_create_input({
+        channel: "webhook",
+        payload: { url: "https://example.com/hook", method: "POST", data: {} },
+      })
+      const created_job = make_job({ channel: "webhook" })
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+      vi.mocked(
+        mocks.email_provider_service.find_default_by_user_id!
+      ).mockResolvedValue(null)
+      vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
+        created_job
+      )
+      vi.mocked(mocks.outbox_repository.create!).mockResolvedValue()
+
+      const result = await service.create(input)
+
+      expect(result).toEqual(created_job)
+      expect(
+        mocks.email_provider_service.find_default_by_user_id
+      ).not.toHaveBeenCalled()
     })
 
     it("should return existing job when idempotency key and payload hash match", async () => {
@@ -173,9 +235,7 @@ describe("NotificationJobService", () => {
       vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
         make_job()
       )
-      vi.mocked(mocks.notification_queue.add_email_job!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.outbox_repository.create!).mockResolvedValue()
 
       await service.create(input)
 
@@ -204,7 +264,7 @@ describe("NotificationJobService", () => {
         "DB connection lost"
       )
 
-      expect(mocks.notification_queue.add_email_job).not.toHaveBeenCalled()
+      expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
     })
   })
 

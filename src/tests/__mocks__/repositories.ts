@@ -6,6 +6,7 @@ import type { DeadLetterLogsRepository } from "../../repositories/dead-letter-lo
 import type { UserRepository } from "../../repositories/user-repository.js"
 import type { ApiKeyRepository } from "../../repositories/api-key-repository.js"
 import type { OutboxRepository } from "../../repositories/outbox-jobs-repository.js"
+import type { EmailProviderRepository } from "../../repositories/email-provider-repository.js"
 
 export const make_notification_job_repository =
   (): Partial<NotificationJobRepository> => ({
@@ -63,3 +64,13 @@ export const make_api_key_repository = (): Partial<ApiKeyRepository> => ({
   find_by_hash: vi.fn(),
   update_last_used: vi.fn(),
 })
+
+export const make_email_provider_repository =
+  (): Partial<EmailProviderRepository> => ({
+    create: vi.fn(),
+    delete: vi.fn(),
+    find_default_by_user_id: vi.fn(),
+    unset_default: vi.fn(),
+    list_by_user_id: vi.fn(),
+    set_default: vi.fn(),
+  })

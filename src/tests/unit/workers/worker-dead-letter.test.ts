@@ -18,28 +18,58 @@ vi.mock("bullmq", () => ({
 import { EmailWorker } from "../../../workers/email-worker.js"
 import { WebhookWorker } from "../../../workers/webhook-worker.js"
 import { PermanentWebhookError } from "../../../utils/permanent-webhook-error.js"
+import { PermanentDeliveryError } from "../../../utils/permanent-delivery-error.js"
 
 const build = (channel: "email" | "webhook", send_error: Error) => {
   const notification_job_service = {
-    get_by_id: vi.fn().mockResolvedValue({ id: "job-id", status: "pending" }),
+    get_by_id: vi.fn().mockResolvedValue({
+      id: "job-id",
+      user_id: "user-id",
+      status: "pending",
+    }),
     update_status: vi.fn().mockResolvedValue({}),
     increment_attempts: vi.fn().mockResolvedValue({}),
   }
   const dead_letter_logs_service = {
     move_to_dead_letter_log: vi.fn().mockResolvedValue({}),
   }
-  const args: any[] = [
-    notification_job_service,
-    { create_log: vi.fn() },
-    {
-      send_email: vi.fn().mockRejectedValue(send_error),
-      send_webhook: vi.fn().mockRejectedValue(send_error),
-    },
-    {} as Redis,
-    dead_letter_logs_service,
-  ]
-  if (channel === "email") new (EmailWorker as any)(...args)
-  else new (WebhookWorker as any)(...args)
+  const delivery_logs_service = { create_log: vi.fn() }
+
+  if (channel === "email") {
+    const email_provider_service = {
+      find_default_by_user_id: vi.fn().mockResolvedValue({
+        api_key: "re_test_key",
+        provider: "resend",
+        default_from_email: "noreply@example.com",
+      }),
+    }
+    const email_adapters = new Map([
+      [
+        "resend" as const,
+        {
+          provider: "resend" as const,
+          send: vi.fn().mockRejectedValue(send_error),
+        },
+      ],
+    ])
+    new EmailWorker(
+      notification_job_service as any,
+      delivery_logs_service as any,
+      {} as Redis,
+      dead_letter_logs_service as any,
+      email_provider_service as any,
+      email_adapters
+    )
+  } else {
+    new WebhookWorker(
+      notification_job_service as any,
+      delivery_logs_service as any,
+      { send_webhook: vi.fn().mockRejectedValue(send_error) } as any,
+      {} as Redis,
+      dead_letter_logs_service as any
+    )
+  }
+
   return { notification_job_service, dead_letter_logs_service }
 }
 
@@ -93,5 +123,15 @@ describe("dead-lettering on final failure", () => {
     expect(
       m.dead_letter_logs_service.move_to_dead_letter_log
     ).toHaveBeenCalledWith("job-id", "410 Gone")
+  })
+
+  it("dead-letters a permanent email delivery failure on the first attempt", async () => {
+    const m = build("email", new PermanentDeliveryError("401 Unauthorized"))
+
+    await expect(run(0, 3)).rejects.toThrow("401 Unauthorized")
+
+    expect(
+      m.dead_letter_logs_service.move_to_dead_letter_log
+    ).toHaveBeenCalledWith("job-id", "401 Unauthorized")
   })
 })

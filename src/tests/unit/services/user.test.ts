@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 import {
   make_crypto_service,
-  make_notification_job_service,
+  make_email_service,
   make_redis_service,
   make_token_service,
 } from "../../__mocks__/services.js"
@@ -15,7 +15,7 @@ import type { UserRepository } from "../../../repositories/user-repository.js"
 import type { TokenService } from "../../../services/token-service.js"
 import type { CryptoService } from "../../../services/crypto-service.js"
 import type { RedisService } from "../../../services/redis-service.js"
-import type { NotificationJobService } from "../../../services/notification-job-service.js"
+import type { EmailService } from "../../../services/email-service.js"
 import type {
   ForgotPassword,
   ResendVerificationOtp,
@@ -47,7 +47,7 @@ const make_mocks = () => ({
   token_service: make_token_service(),
   crypto_service: make_crypto_service(),
   redis_service: make_redis_service(),
-  notification_job_service: make_notification_job_service(),
+  email_service: make_email_service(),
 })
 
 const make_service = (mocks: ReturnType<typeof make_mocks>) => {
@@ -56,7 +56,7 @@ const make_service = (mocks: ReturnType<typeof make_mocks>) => {
     mocks.token_service as TokenService,
     mocks.crypto_service as CryptoService,
     mocks.redis_service as RedisService,
-    mocks.notification_job_service as NotificationJobService
+    mocks.email_service as EmailService
   )
 }
 
@@ -81,9 +81,7 @@ describe("UserService", () => {
       vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
       vi.mocked(mocks.user_repository.create!).mockResolvedValue(created_user)
       vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       const result = await service.create_user(input)
 
@@ -101,9 +99,7 @@ describe("UserService", () => {
       vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
       vi.mocked(mocks.user_repository.create!).mockResolvedValue(created_user)
       vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       await service.create_user(input)
 
@@ -127,9 +123,7 @@ describe("UserService", () => {
       vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
       vi.mocked(mocks.user_repository.create!).mockResolvedValue(created_user)
       vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       await service.create_user(input)
 
@@ -154,7 +148,7 @@ describe("UserService", () => {
       expect(mocks.user_repository.create).not.toHaveBeenCalled()
     })
 
-    it("should enqueue two email jobs after creation", async () => {
+    it("should send welcome and verification emails after creation", async () => {
       const created_user = make_user()
 
       vi.mocked(mocks.user_repository.find_by_email!).mockResolvedValue(null)
@@ -164,13 +158,23 @@ describe("UserService", () => {
       vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
       vi.mocked(mocks.user_repository.create!).mockResolvedValue(created_user)
       vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       await service.create_user(make_create_user())
 
-      expect(mocks.notification_job_service.create).toHaveBeenCalledTimes(2)
+      expect(mocks.email_service.send_email).toHaveBeenCalledTimes(2)
+      expect(mocks.email_service.send_email).toHaveBeenNthCalledWith(
+        1,
+        created_user.email,
+        "Welcome to Queue Service",
+        expect.any(String)
+      )
+      expect(mocks.email_service.send_email).toHaveBeenNthCalledWith(
+        2,
+        created_user.email,
+        "Your Verification Code",
+        expect.stringContaining("123456")
+      )
     })
   })
 
@@ -214,7 +218,7 @@ describe("UserService", () => {
       })
     })
 
-    it("should enqueue email job and throw ApiError 403 when account is not verified", async () => {
+    it("should send verification OTP email and throw ApiError 403 when account is not verified", async () => {
       const input = make_create_user({ password: "raw-password" })
       const found_user = make_user({ is_verified: false })
 
@@ -223,9 +227,7 @@ describe("UserService", () => {
       )
       vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
       vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       await expect(service.sign_in(input)).rejects.toThrow(ApiError)
       expect(mocks.crypto_service.gen_numeric_otp).toHaveBeenCalled()
@@ -233,11 +235,10 @@ describe("UserService", () => {
         input.email,
         "123456"
       )
-      expect(mocks.notification_job_service.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          channel: "email",
-          user_id: found_user.id,
-        })
+      expect(mocks.email_service.send_email).toHaveBeenCalledWith(
+        found_user.email,
+        "Your Verification Code",
+        expect.stringContaining("123456")
       )
       await expect(service.sign_in(input)).rejects.toMatchObject({
         statusCode: 403,
@@ -381,16 +382,13 @@ describe("UserService", () => {
       email: "example@mail.com",
     }
 
-    it("should store OTP in redis and enqueue in notification jobs", async () => {
+    it("should store OTP in redis and send verification email", async () => {
       const user = make_user()
 
       vi.mocked(mocks.user_repository.find_by_email!).mockResolvedValue(user)
-      vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockResolvedValue(
-        "123456"
-      )
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
+      vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       await service.resend_verification_otp(input)
 
@@ -398,11 +396,14 @@ describe("UserService", () => {
         input.email
       )
       expect(mocks.crypto_service.gen_numeric_otp).toHaveBeenCalled()
-      expect(mocks.notification_job_service.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          user_id: user.id,
-          channel: "email",
-        })
+      expect(mocks.redis_service.set_otp).toHaveBeenCalledWith(
+        user.email,
+        "123456"
+      )
+      expect(mocks.email_service.send_email).toHaveBeenCalledWith(
+        user.email,
+        "Your Verification Code",
+        expect.stringContaining("123456")
       )
     })
 
@@ -427,15 +428,13 @@ describe("UserService", () => {
       email: "example@mail.com",
     }
 
-    it("should enqueue OTP code", async () => {
+    it("should store OTP in redis and send password reset email", async () => {
       const user = make_user()
 
       vi.mocked(mocks.user_repository.find_by_email!).mockResolvedValue(user)
       vi.mocked(mocks.crypto_service.gen_numeric_otp!).mockReturnValue("123456")
       vi.mocked(mocks.redis_service.set_otp!).mockResolvedValue({} as any)
-      vi.mocked(mocks.notification_job_service.create!).mockResolvedValue(
-        {} as any
-      )
+      vi.mocked(mocks.email_service.send_email!).mockResolvedValue()
 
       await service.forgot_password(input)
 
@@ -447,11 +446,10 @@ describe("UserService", () => {
         input.email,
         "123456"
       )
-      expect(mocks.notification_job_service.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          user_id: user.id,
-          channel: "email",
-        })
+      expect(mocks.email_service.send_email).toHaveBeenCalledWith(
+        user.email,
+        "Your Password Reset Code",
+        expect.stringContaining("123456")
       )
     })
 
