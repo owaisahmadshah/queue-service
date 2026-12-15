@@ -16,6 +16,7 @@ import { DeliveryLogsService } from "./delivery-logs-service.js"
 import { DeadLetterLogsService } from "./dead-letter-logs-service.js"
 import { pool, with_transaction } from "../db/pool.js"
 import { OutboxRepository } from "../repositories/outbox-jobs-repository.js"
+import { EmailProviderService } from "./email-provider-service.js"
 
 @injectable()
 export class NotificationJobService {
@@ -31,7 +32,9 @@ export class NotificationJobService {
     @inject(DeadLetterLogsService)
     private dead_letter_logs_service: DeadLetterLogsService,
     @inject(OutboxRepository)
-    private outbox_repository: OutboxRepository
+    private outbox_repository: OutboxRepository,
+    @inject(EmailProviderService)
+    private email_provider_service: EmailProviderService
   ) {}
 
   async create(
@@ -60,6 +63,19 @@ export class NotificationJobService {
         throw new ApiError(
           409,
           "Idempotency key collision: This key is already assigned to a different request payload."
+        )
+      }
+    }
+
+    // Users with default providers are allowed to create jobs
+    if (data.channel === "email") {
+      const default_provider =
+        await this.email_provider_service.find_default_by_user_id(data.user_id!)
+
+      if (!default_provider) {
+        throw new ApiError(
+          400,
+          "No default email provider configured for this account"
         )
       }
     }

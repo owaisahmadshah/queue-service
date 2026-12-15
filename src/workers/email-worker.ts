@@ -1,14 +1,17 @@
-import { Job, Worker } from "bullmq"
+import { Job, UnrecoverableError, Worker } from "bullmq"
 import { inject, injectable } from "tsyringe"
 import { Redis } from "ioredis"
 
 import { NotificationJobService } from "../services/notification-job-service.js"
 import { QUEUE_NAMES } from "../queues/queue-names.js"
 import { DeliveryLogsService } from "../services/delivery-logs-service.js"
-import { EmailService } from "../services/email-service.js"
 import { ApiError } from "../utils/api-error.js"
 import logger from "../utils/logger.js"
 import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
+import type { EmailProviderType } from "../types/email-provider-type.js"
+import type { EmailProviderPort } from "../ports/notification-channel.port.js"
+import { EmailProviderService } from "../services/email-provider-service.js"
+import { PermanentDeliveryError } from "../utils/permanent-delivery-error.js"
 
 @injectable()
 export class EmailWorker {
@@ -19,12 +22,14 @@ export class EmailWorker {
     private notification_job_service: NotificationJobService,
     @inject(DeliveryLogsService)
     private delivery_logs_service: DeliveryLogsService,
-    @inject(EmailService)
-    private email_service: EmailService,
     @inject("RedisClient")
     private redis_connection: Redis,
     @inject(DeadLetterLogsService)
-    private dead_letter_logs_service: DeadLetterLogsService
+    private dead_letter_logs_service: DeadLetterLogsService,
+    @inject(EmailProviderService)
+    private email_provider_service: EmailProviderService,
+    @inject("EmailAdapters")
+    private email_adapters: Map<EmailProviderType, EmailProviderPort>
   ) {
     this.worker = new Worker(
       QUEUE_NAMES.EMAIL,
@@ -56,11 +61,38 @@ export class EmailWorker {
         const start_time = Date.now()
 
         try {
-          await this.email_service.send_email(
-            job.data.payload.to,
-            job.data.payload.subject,
-            job.data.payload.html,
-            job.data.payload.from
+          const credentials =
+            await this.email_provider_service.find_default_by_user_id(
+              current_job.user_id
+            )
+
+          if (!credentials) {
+            throw new PermanentDeliveryError(
+              "No default email provider configured for this account"
+            )
+          }
+
+          const { provider, api_key, default_from_email } = credentials
+
+          const adapter = this.email_adapters.get(provider)
+
+          if (!adapter) {
+            throw new PermanentDeliveryError(
+              `Unsupported email provider: ${provider}`
+            )
+          }
+
+          await adapter.send(
+            {
+              from: job.data.payload.from,
+              to: job.data.payload.to,
+              subject: job.data.payload.subject,
+              html: job.data.payload.html,
+            },
+            {
+              api_key,
+              default_from_email,
+            }
           )
 
           if (
@@ -79,6 +111,8 @@ export class EmailWorker {
             attempted_at: new Date(),
           })
         } catch (error) {
+          const is_permanent = error instanceof PermanentDeliveryError
+
           if (
             !(await this.run_for_existing_job(job_id, () =>
               this.notification_job_service.update_status(job_id, "failed")
@@ -99,8 +133,15 @@ export class EmailWorker {
             attempted_at: new Date(),
           })
 
-          if (job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)) {
+          if (
+            is_permanent ||
+            job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)
+          ) {
             await this.dead_letter(job_id, message)
+          }
+
+          if (is_permanent) {
+            throw new UnrecoverableError(message)
           }
 
           throw error
