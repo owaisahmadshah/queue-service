@@ -10,6 +10,8 @@ import { TokenService } from "../../services/token-service.js"
 import type { RedisService } from "../../services/redis-service.js"
 import type { ApiKeyService } from "../../services/api-key-service.js"
 import type { WebhookService } from "../../services/webhook-service.js"
+import type { EmailService } from "../../services/email-service.js"
+import type { EmailProviderService } from "../../services/email-provider-service.js"
 
 export const make_notification_job_service =
   (): Partial<NotificationJobService> => ({
@@ -48,6 +50,8 @@ export const make_crypto_service = (): Partial<CryptoService> => ({
   generate_api_key: vi.fn(),
   hash_api_key: vi.fn(),
   gen_numeric_otp: vi.fn(),
+  encrypt: vi.fn(),
+  decrypt: vi.fn(),
 })
 
 export const make_notification_queue = (): Partial<NotificationQueue> => ({
@@ -90,3 +94,16 @@ export const make_api_key_service = (): Partial<ApiKeyService> => ({
 export const make_webhook_service = (): Partial<WebhookService> => ({
   send_webhook: vi.fn(),
 })
+
+export const make_email_service = (): Partial<EmailService> => ({
+  send_email: vi.fn(),
+})
+
+export const make_email_provider_service =
+  (): Partial<EmailProviderService> => ({
+    create: vi.fn(),
+    delete: vi.fn(),
+    find_default_by_user_id: vi.fn(),
+    list_by_user_id: vi.fn(),
+    set_default: vi.fn(),
+  })
