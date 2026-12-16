@@ -35,7 +35,6 @@ export const make_delivery_logs_repository =
     get_logs_by_job_id: vi.fn(),
     get_log_by_id: vi.fn(),
     delete_logs_by_job_id: vi.fn(),
-    delete_log_by_id: vi.fn(),
   })
 
 export const make_dead_letter_logs_repository =
