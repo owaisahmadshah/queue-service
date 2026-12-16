@@ -57,7 +57,12 @@ describe("DeliveryLogsService", () => {
         mocks.deliver_log_repository.get_logs_by_job_id!
       ).mockResolvedValue(logs as any)
 
-      const result = await service.get_logs_by_job_id("job-uuid-123", 10, null)
+      const result = await service.get_logs_by_job_id(
+        "job-uuid-123",
+        "user-uuid-456",
+        10,
+        null
+      )
 
       expect(result.data).toHaveLength(10)
       expect(result.has_more).toBe(true)
@@ -76,7 +81,12 @@ describe("DeliveryLogsService", () => {
         mocks.deliver_log_repository.get_logs_by_job_id!
       ).mockResolvedValue(logs as any)
 
-      const result = await service.get_logs_by_job_id("job-uuid-123", 10, null)
+      const result = await service.get_logs_by_job_id(
+        "job-uuid-123",
+        "user-uuid-456",
+        10,
+        null
+      )
 
       expect(result.data).toHaveLength(5)
       expect(result.has_more).toBe(false)
@@ -89,11 +99,16 @@ describe("DeliveryLogsService", () => {
         mocks.deliver_log_repository.get_logs_by_job_id!
       ).mockResolvedValue([])
 
-      await service.get_logs_by_job_id("job-uuid-123", 10, cursor)
+      await service.get_logs_by_job_id(
+        "job-uuid-123",
+        "user-uuid-456",
+        10,
+        cursor
+      )
 
       expect(
         mocks.deliver_log_repository.get_logs_by_job_id
-      ).toHaveBeenCalledWith("job-uuid-123", 10, cursor)
+      ).toHaveBeenCalledWith("job-uuid-123", "user-uuid-456", 10, cursor)
     })
   })
 
@@ -104,11 +119,15 @@ describe("DeliveryLogsService", () => {
         log as any
       )
 
-      const result = await service.get_log_by_id("log-uuid-123")
+      const result = await service.get_log_by_id(
+        "log-uuid-123",
+        "user-uuid-456"
+      )
 
       expect(result).toEqual(log)
       expect(mocks.deliver_log_repository.get_log_by_id).toHaveBeenCalledWith(
-        "log-uuid-123"
+        "log-uuid-123",
+        "user-uuid-456"
       )
     })
 
@@ -117,8 +136,12 @@ describe("DeliveryLogsService", () => {
         null
       )
 
-      await expect(service.get_log_by_id("wrong-id")).rejects.toThrow(ApiError)
-      await expect(service.get_log_by_id("wrong-id")).rejects.toMatchObject({
+      await expect(
+        service.get_log_by_id("wrong-id", "user-uuid-456")
+      ).rejects.toThrow(ApiError)
+      await expect(
+        service.get_log_by_id("wrong-id", "user-uuid-456")
+      ).rejects.toMatchObject({
         statusCode: 404,
         message: "Delivery log not found",
       })
