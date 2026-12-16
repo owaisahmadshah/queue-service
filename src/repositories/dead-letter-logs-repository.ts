@@ -71,25 +71,35 @@ export class DeadLetterLogsRepository {
     return result.rows
   }
 
-  async get_log_by_id(id: string): Promise<DeadLetterLogResponse | null> {
+  async get_log_by_id(
+    id: string,
+    user_id: string
+  ): Promise<DeadLetterLogResponse | null> {
     const query = `
-      SELECT *
-      FROM dead_letter_logs
-      WHERE id = $1
+      SELECT dl.*
+      FROM dead_letter_logs dl
+      JOIN notification_jobs nj ON dl.original_job_id = nj.id
+      WHERE dl.id = $1 AND nj.user_id = $2
     `
 
-    const results = await pool.query(query, [id])
+    const results = await pool.query(query, [id, user_id])
 
     return results.rows[0] || null
   }
 
-  async delete_log_by_id(id: string): Promise<DeadLetterLogResponse | null> {
+  async delete_log_by_id(
+    id: string,
+    user_id: string
+  ): Promise<DeadLetterLogResponse | null> {
     const query = `
-      DELETE FROM dead_letter_logs
-      WHERE id = $1
-      RETURNING *
+      DELETE FROM dead_letter_logs dl
+      USING notification_jobs nj
+      WHERE dl.original_job_id = nj.id
+        AND dl.id = $1
+        AND nj.user_id = $2
+      RETURNING dl.*
     `
-    const results = await pool.query(query, [id])
+    const results = await pool.query(query, [id, user_id])
 
     return results.rows[0] || null
   }

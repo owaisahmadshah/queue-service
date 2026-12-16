@@ -17,11 +17,13 @@ export class DeliveryLogsService {
 
   async get_logs_by_job_id(
     job_id: string,
+    user_id: string,
     limit: number = 10,
     cursor: { attempted_at: string; id: string } | null
   ): Promise<PaginatedDeliveryLogs> {
     const logs = await this.deliver_log_repository.get_logs_by_job_id(
       job_id,
+      user_id,
       limit,
       cursor
     )
@@ -42,8 +44,8 @@ export class DeliveryLogsService {
     }
   }
 
-  async get_log_by_id(id: string) {
-    const log = await this.deliver_log_repository.get_log_by_id(id)
+  async get_log_by_id(id: string, user_id: string) {
+    const log = await this.deliver_log_repository.get_log_by_id(id, user_id)
 
     if (!log) {
       throw new ApiError(404, "Delivery log not found")

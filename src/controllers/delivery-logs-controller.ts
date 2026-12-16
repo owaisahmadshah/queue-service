@@ -21,6 +21,7 @@ export class DeliveryLogsController {
 
     const logs = await this.deliveryLogsService.get_logs_by_job_id(
       job_id as string,
+      req.user!.id,
       limit,
       cursor
     )
@@ -31,7 +32,7 @@ export class DeliveryLogsController {
   get_logs_by_id = async_handler(async (req: Request, res: Response) => {
     const id = req.params.id as string
 
-    const log = await this.deliveryLogsService.get_log_by_id(id)
+    const log = await this.deliveryLogsService.get_log_by_id(id, req.user!.id)
 
     return res.status(200).json(new ApiResponse(200, log))
   })

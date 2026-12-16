@@ -163,8 +163,11 @@ export class NotificationJobService {
     }
   }
 
-  async delete_job(id: string) {
-    const job = await this.notification_job_repository.get_by_id(id)
+  async delete_job(id: string, user_id: string) {
+    const job = await this.notification_job_repository.get_by_id_for_user(
+      id,
+      user_id
+    )
 
     if (!job) {
       throw new ApiError(404, "Job not found")
@@ -190,7 +193,7 @@ export class NotificationJobService {
 
       await this.dead_letter_logs_service.delete_logs_by_job_id(id, tx)
       await this.delivery_logs_service.delete_logs_by_job_id(id, tx)
-      await this.notification_job_repository.delete_job(id, tx)
+      await this.notification_job_repository.delete_job(id, user_id, tx)
 
       await tx.query("COMMIT")
     } catch (error) {
@@ -209,5 +212,15 @@ export class NotificationJobService {
     const stats = await this.notification_job_repository.get_stats(id)
 
     return stats
+  }
+
+  async get_by_id_for_user(
+    id: string,
+    user_id: string
+  ): Promise<NotificationJobResponse | null> {
+    return await this.notification_job_repository.get_by_id_for_user(
+      id,
+      user_id
+    )
   }
 }

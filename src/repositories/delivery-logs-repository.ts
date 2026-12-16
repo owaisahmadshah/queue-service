@@ -33,23 +33,25 @@ export class DeliveryLogsRepository {
 
   async get_logs_by_job_id(
     job_id: string,
+    user_id: string,
     limit: number = 10,
     cursor: { attempted_at: string; id: string } | null
   ): Promise<DeliveryLogResponse[]> {
     let query = `
-      SELECT id, job_id, attempt, status, error, duration_ms, attempted_at
-      FROM delivery_logs
-      WHERE job_id = $1
+      SELECT dl.id, dl.job_id, dl.attempt, dl.status, dl.error, dl.duration_ms, dl.attempted_at
+      FROM delivery_logs dl
+      JOIN notification_jobs nj ON dl.job_id = nj.id
+      WHERE dl.job_id = $1 AND nj.user_id = $2
     `
-    const values: any[] = [job_id]
+    const values: any[] = [job_id, user_id]
 
     if (cursor) {
-      query += ` AND (attempted_at < $2 OR (attempted_at = $2 AND id < $3)) `
+      query += ` AND (dl.attempted_at < $3 OR (dl.attempted_at = $3 AND dl.id < $4)) `
       values.push(new Date(cursor.attempted_at), cursor.id)
     }
 
     query += `
-      ORDER BY attempted_at DESC, id DESC
+      ORDER BY dl.attempted_at DESC, dl.id DESC
       LIMIT $${values.length + 1}
     `
 
@@ -60,14 +62,17 @@ export class DeliveryLogsRepository {
     return result.rows
   }
 
-  async get_log_by_id(id: string): Promise<DeliveryLogResponse | null> {
+  async get_log_by_id(
+    id: string,
+    user_id: string
+  ): Promise<DeliveryLogResponse | null> {
     const query = `
-      SELECT id, job_id, attempt, status, error, duration_ms, attempted_at
-      FROM delivery_logs
-      WHERE id = $1
+      SELECT dl.id, dl.job_id, dl.attempt, dl.status, dl.error, dl.duration_ms, dl.attempted_at
+      FROM delivery_logs dl
+      JOIN notification_jobs nj ON dl.job_id = nj.id
+      WHERE dl.id = $1 AND nj.user_id = $2
     `
-    const values = [id]
-    const result = await pool.query(query, values)
+    const result = await pool.query(query, [id, user_id])
 
     return result.rows[0] || null
   }

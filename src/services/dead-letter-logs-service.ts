@@ -63,8 +63,11 @@ export class DeadLetterLogsService {
     return { data: logs, has_more, next_cursor }
   }
 
-  async get_log_by_id(id: string): Promise<DeadLetterLogResponse> {
-    const log = await this.dead_letter_log_repository.get_log_by_id(id)
+  async get_log_by_id(
+    id: string,
+    user_id: string
+  ): Promise<DeadLetterLogResponse> {
+    const log = await this.dead_letter_log_repository.get_log_by_id(id, user_id)
 
     if (!log) {
       throw new ApiError(404, "Dead letter log not found")
@@ -73,9 +76,11 @@ export class DeadLetterLogsService {
     return log
   }
 
-  async delete_log_by_job_id(id: string) {
-    const deleted_log =
-      await this.dead_letter_log_repository.delete_log_by_id(id)
+  async delete_log_by_job_id(id: string, user_id: string) {
+    const deleted_log = await this.dead_letter_log_repository.delete_log_by_id(
+      id,
+      user_id
+    )
 
     if (!deleted_log) {
       throw new ApiError(404, "Dead letter log not found")
@@ -88,9 +93,14 @@ export class DeadLetterLogsService {
     await this.dead_letter_log_repository.delete_logs_by_id(job_id, tx)
   }
 
-  async replay_dead_letter(dlq_id: string): Promise<NotificationJobResponse> {
-    const dlq_record =
-      await this.dead_letter_log_repository.get_log_by_id(dlq_id)
+  async replay_dead_letter(
+    dlq_id: string,
+    user_id: string
+  ): Promise<NotificationJobResponse> {
+    const dlq_record = await this.dead_letter_log_repository.get_log_by_id(
+      dlq_id,
+      user_id
+    )
 
     if (!dlq_record) {
       throw new ApiError(404, "Dead letter log record not found.")
@@ -114,7 +124,7 @@ export class DeadLetterLogsService {
       scheduled_at: null,
     })
 
-    await this.dead_letter_log_repository.delete_log_by_id(dlq_id)
+    await this.dead_letter_log_repository.delete_log_by_id(dlq_id, user_id)
 
     return replayed_job
   }
