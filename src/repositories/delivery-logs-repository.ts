@@ -86,20 +86,4 @@ export class DeliveryLogsRepository {
     const executor = tx || pool
     await executor.query(query, [job_id])
   }
-
-  async delete_log_by_id(
-    id: string,
-    tx?: PoolClient
-  ): Promise<DeadLetterLogResponse | null> {
-    const query = `
-      DELETE FROM dead_letter_logs
-      WHERE id = $1
-      RETURNING *
-    `
-
-    const executor = tx || pool
-    const results = await executor.query(query, [id])
-
-    return results.rows[0] || null
-  }
 }
