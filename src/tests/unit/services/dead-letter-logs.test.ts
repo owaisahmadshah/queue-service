@@ -148,12 +148,15 @@ describe("DeadLetterLogsService", () => {
         mocks.dead_letter_log_repository.get_log_by_id!
       ).mockResolvedValue(log as DeadLetterLogResponse)
 
-      const result = await service.get_log_by_id("job-uuid-123")
+      const result = await service.get_log_by_id(
+        "job-uuid-123",
+        "user-uuid-456"
+      )
 
       expect(result).toEqual(log)
       expect(
         mocks.dead_letter_log_repository.get_log_by_id
-      ).toHaveBeenCalledWith("job-uuid-123")
+      ).toHaveBeenCalledWith("job-uuid-123", "user-uuid-456")
     })
 
     it("should throw ApiError 404 when log not found", async () => {
@@ -161,9 +164,32 @@ describe("DeadLetterLogsService", () => {
         mocks.dead_letter_log_repository.get_log_by_id!
       ).mockResolvedValue(null)
 
-      await expect(service.get_log_by_id("wrong-id")).rejects.toMatchObject({
+      await expect(
+        service.get_log_by_id("wrong-id", "user-uuid-456")
+      ).rejects.toMatchObject({
         statusCode: 404,
       })
+
+      expect(
+        mocks.dead_letter_log_repository.get_log_by_id
+      ).toHaveBeenCalledWith("wrong-id", "user-uuid-456")
+    })
+
+    it("should throw ApiError 404 when the log belongs to another user", async () => {
+      // the repository filters on user_id, so a foreign log resolves to null
+      vi.mocked(
+        mocks.dead_letter_log_repository.get_log_by_id!
+      ).mockResolvedValue(null)
+
+      await expect(
+        service.get_log_by_id("job-uuid-123", "user-uuid-other")
+      ).rejects.toMatchObject({
+        statusCode: 404,
+      })
+
+      expect(
+        mocks.dead_letter_log_repository.get_log_by_id
+      ).toHaveBeenCalledWith("job-uuid-123", "user-uuid-other")
     })
   })
 
@@ -227,9 +253,15 @@ describe("DeadLetterLogsService", () => {
         mocks.dead_letter_log_repository.delete_log_by_id!
       ).mockResolvedValue({} as any)
 
-      const result = await service.replay_dead_letter("dlq-uuid-123")
+      const result = await service.replay_dead_letter(
+        "dlq-uuid-123",
+        "user-uuid-456"
+      )
 
       expect(result).toEqual(replayed_job)
+      expect(
+        mocks.dead_letter_log_repository.get_log_by_id
+      ).toHaveBeenCalledWith("dlq-uuid-123", "user-uuid-456")
 
       expect(mocks.notification_service.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -249,7 +281,7 @@ describe("DeadLetterLogsService", () => {
 
       expect(
         mocks.dead_letter_log_repository.delete_log_by_id
-      ).toHaveBeenCalledWith("dlq-uuid-123")
+      ).toHaveBeenCalledWith("dlq-uuid-123", "user-uuid-456")
     })
 
     it("should throw 404 when dlq record not found", async () => {
@@ -258,7 +290,7 @@ describe("DeadLetterLogsService", () => {
       ).mockResolvedValue(null)
 
       await expect(
-        service.replay_dead_letter("wrong-id")
+        service.replay_dead_letter("wrong-id", "user-uuid-456")
       ).rejects.toMatchObject({ statusCode: 404 })
 
       expect(mocks.notification_service.create).not.toHaveBeenCalled()
@@ -271,7 +303,7 @@ describe("DeadLetterLogsService", () => {
       vi.mocked(mocks.notification_service.get_by_id!).mockResolvedValue(null)
 
       await expect(
-        service.replay_dead_letter("dlq-uuid-123")
+        service.replay_dead_letter("dlq-uuid-123", "user-uuid-456")
       ).rejects.toMatchObject({ statusCode: 404 })
 
       expect(mocks.notification_service.create).not.toHaveBeenCalled()
@@ -298,9 +330,9 @@ describe("DeadLetterLogsService", () => {
         new Error("Queue down")
       )
 
-      await expect(service.replay_dead_letter("dlq-uuid-123")).rejects.toThrow(
-        "Queue down"
-      )
+      await expect(
+        service.replay_dead_letter("dlq-uuid-123", "user-uuid-456")
+      ).rejects.toThrow("Queue down")
 
       expect(
         mocks.dead_letter_log_repository.delete_log_by_id
@@ -329,10 +361,12 @@ describe("DeadLetterLogsService", () => {
         mocks.dead_letter_log_repository.delete_log_by_id!
       ).mockResolvedValue(log)
 
-      await expect(service.delete_log_by_job_id(log.id)).resolves.toEqual(log)
+      await expect(
+        service.delete_log_by_job_id(log.id, "user-uuid-456")
+      ).resolves.toEqual(log)
       expect(
         mocks.dead_letter_log_repository.delete_log_by_id
-      ).toHaveBeenCalledWith(log.id)
+      ).toHaveBeenCalledWith(log.id, "user-uuid-456")
     })
 
     it("should throw ApiError 404 when the log does not exist", async () => {
@@ -341,7 +375,7 @@ describe("DeadLetterLogsService", () => {
       ).mockResolvedValue(null)
 
       await expect(
-        service.delete_log_by_job_id("wrong-id")
+        service.delete_log_by_job_id("wrong-id", "user-uuid-456")
       ).rejects.toMatchObject({
         statusCode: 404,
         message: "Dead letter log not found",

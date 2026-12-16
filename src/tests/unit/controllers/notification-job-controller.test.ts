@@ -8,7 +8,7 @@ import { ApiError } from "../../../utils/api-error.js"
 describe("NotificationJobController", () => {
   it("passes a 404 error to middleware when the job does not exist", async () => {
     const notification_job_service = {
-      get_by_id: vi.fn().mockResolvedValue(null),
+      get_by_id_for_user: vi.fn().mockResolvedValue(null),
     }
     const controller = new NotificationJobController(
       notification_job_service as unknown as NotificationJobService
@@ -17,7 +17,10 @@ describe("NotificationJobController", () => {
     const next = vi.fn() as NextFunction
 
     controller.get_job_by_id(
-      { params: { id: "missing-id" } } as unknown as Request,
+      {
+        params: { id: "missing-id" },
+        user: { id: "user-uuid-456" },
+      } as unknown as Request,
       response,
       next
     )
@@ -30,6 +33,10 @@ describe("NotificationJobController", () => {
         statusCode: 404,
         message: "Notification job not found",
       })
+    )
+    expect(notification_job_service.get_by_id_for_user).toHaveBeenCalledWith(
+      "missing-id",
+      "user-uuid-456"
     )
     expect(response.status).not.toHaveBeenCalled()
   })
