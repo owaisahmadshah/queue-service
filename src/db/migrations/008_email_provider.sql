@@ -1,5 +1,5 @@
 DO $$ BEGIN
-    CREATE TYPE email_provider_type AS ENUM ('resend', 'sendgrid', 'mailgun', 'postmark');
+    CREATE TYPE email_provider_type AS ENUM ('resend');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;

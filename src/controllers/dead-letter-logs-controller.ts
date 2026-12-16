@@ -35,7 +35,10 @@ export class DeadLetterLogsController {
   get_log_by_id = async_handler(async (req: Request, res: Response) => {
     const { id } = req.validated!.params as GetLogById
 
-    const log = await this.dead_letter_logs_service.get_log_by_id(id)
+    const log = await this.dead_letter_logs_service.get_log_by_id(
+      id,
+      req.user!.id
+    )
 
     return res.status(200).json(new ApiResponse(200, log))
   })
@@ -43,7 +46,7 @@ export class DeadLetterLogsController {
   delete_log_by_id = async_handler(async (req: Request, res: Response) => {
     const { id } = req.validated!.params as DeleteLogById
 
-    await this.dead_letter_logs_service.delete_log_by_job_id(id)
+    await this.dead_letter_logs_service.delete_log_by_job_id(id, req.user!.id)
 
     return res.status(204).end()
   })
@@ -51,8 +54,10 @@ export class DeadLetterLogsController {
   replay_dead_letter = async_handler(async (req: Request, res: Response) => {
     const { id } = req.validated!.params as ReplayLog
 
-    const replayed_job =
-      await this.dead_letter_logs_service.replay_dead_letter(id)
+    const replayed_job = await this.dead_letter_logs_service.replay_dead_letter(
+      id,
+      req.user!.id
+    )
 
     return res.status(201).json(new ApiResponse(201, replayed_job))
   })

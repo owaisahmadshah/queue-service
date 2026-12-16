@@ -30,8 +30,9 @@ export class NotificationJobController {
       throw new ApiError(400, "Job ID is required")
     }
 
-    const job = await this.notification_job_service.get_by_id(
-      String(req.params.id)
+    const job = await this.notification_job_service.get_by_id_for_user(
+      String(req.params.id),
+      req.user!.id
     )
 
     if (!job) {
@@ -59,7 +60,7 @@ export class NotificationJobController {
   delete_job = async_handler(async (req: Request, res: Response) => {
     const job_id = req.params.id as string
 
-    await this.notification_job_service.delete_job(job_id)
+    await this.notification_job_service.delete_job(job_id, req.user!.id)
 
     return res.status(204).end()
   })

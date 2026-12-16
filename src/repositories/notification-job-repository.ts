@@ -137,20 +137,16 @@ export class NotificationJobRepository {
     return result.rows
   }
 
-  async delete_job(id: string, tx?: PoolClient) {
+  async delete_job(id: string, user_id: string, tx?: PoolClient) {
     const query = `
       DELETE FROM notification_jobs
-      WHERE id = $1
+      WHERE id = $1 AND user_id = $2
       RETURNING *
     `
 
     const executer = tx || pool
-
-    const { rows } = await executer.query(query, [id])
-
-    const job = rows[0]
-
-    return job || null
+    const { rows } = await executer.query(query, [id, user_id])
+    return rows[0] || null
   }
 
   async get_stats(user_id: string): Promise<Stats> {
@@ -206,5 +202,17 @@ export class NotificationJobRepository {
     const results = await pool.query(query, [user_id])
 
     return results.rows[0] as Stats
+  }
+
+  async get_by_id_for_user(
+    id: string,
+    user_id: string
+  ): Promise<NotificationJobResponse | null> {
+    const query = `
+      SELECT * FROM notification_jobs
+      WHERE id = $1 AND user_id = $2
+    `
+    const { rows } = await pool.query(query, [id, user_id])
+    return rows[0] || null
   }
 }
