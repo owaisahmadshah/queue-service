@@ -4,6 +4,8 @@ A background job processing service for reliable notification delivery. Post a j
 
 Built with **Node.js**, **TypeScript**, **BullMQ**, **Redis**, and **PostgreSQL**.
 
+**Bring your own provider.** Email jobs are delivered through the email provider account that each user configures, with credentials stored encrypted, so mail goes out from the user's own account and never from the service operator's (see [ADR-003](docs/adr/003-bring-your-own-provider.md)).
+
 **Delivery guarantee: at-least-once.** A job accepted by the API is never lost between the database and the queue (see [Reliability](#reliability)). A job can, in rare crash windows, be delivered more than once, so receivers should be idempotent.
 
 ---
@@ -18,16 +20,17 @@ flowchart LR
     Relay --> Q[(BullMQ on Redis)]
     Q --> EW[Email Worker]
     Q --> WW[Webhook Worker]
+    EW -->|account's default provider| P[Email provider<br/>e.g. Resend]
     EW --> Logs[(PostgreSQL<br/>delivery_logs, dead_letter_logs)]
     WW --> Logs
 ```
 
 When a job is posted:
 
-1. The API validates the request and checks the idempotency key.
+1. The API validates the request and checks the idempotency key. For email jobs it also checks that the account has a default email provider, and rejects the job with `400` if it doesn't.
 2. In **one database transaction**, it writes the job to `notification_jobs` and a matching row to `outbox_jobs`.
 3. The **outbox relay** claims pending outbox rows, enqueues each one in BullMQ using the job's id as the BullMQ `jobId`, and marks the rows processed.
-4. The matching worker (email or webhook) picks the job up and delivers it.
+4. The matching worker (email or webhook) picks the job up and delivers it. The email worker loads the account's default provider, decrypts its API key, and sends through the matching adapter.
 5. Every attempt, successful or failed, is recorded in `delivery_logs`.
 6. If all retries are exhausted, the job moves to the dead letter log, where it can be inspected and replayed.
 
@@ -44,6 +47,8 @@ The part of this project I care most about is what happens when something fails 
 | Relay crashes after enqueueing but before marking rows           | The transaction rolls back and the rows are claimed again. The deterministic `jobId` stops BullMQ from holding two copies of the job.   |
 | Several relay instances run at once                              | `FOR UPDATE SKIP LOCKED` lets each instance claim different rows, so none process the same row.                                         |
 | Worker sends an email, then crashes before acknowledging the job | The job runs again, so the email can be sent twice. This is the at-least-once window that remains.                                      |
+| Provider rejects the credentials, or the config was deleted      | The job fails permanently, skips the remaining retries, and goes to the dead letter log with the reason.                                |
+| Provider is rate limiting or down (429, 5xx)                     | The job is retried with backoff like any other transient failure.                                                                       |
 | Job is deleted while it waits in the queue                       | Workers check that the job still exists and skip it quietly if it doesn't.                                                              |
 
 Processed outbox rows are deleted by the relay after 24 hours so the table does not grow forever.
@@ -55,9 +60,11 @@ Processed outbox rows are deleted by the relay after 24 hours so the table does 
 ## Features
 
 - **Email and webhook delivery**: two channels, each with its own queue and worker
+- **Bring your own email provider**: each account adds its own provider (Resend today), picks a default, and all of its email jobs go through it. Providers sit behind a common adapter interface, so adding one means adding one class
+- **Encrypted provider credentials**: API keys are encrypted at rest with AES-256-GCM, and only a short preview is ever returned by the API
 - **Transactional outbox**: jobs are never lost between PostgreSQL and Redis
 - **Retries with exponential backoff**: failed jobs retry after 1 minute, then 2, then 4, up to `max_attempts`
-- **Smart webhook failures**: 4xx responses are treated as permanent and are not retried, while 5xx responses, timeouts, and network errors are retried
+- **Smart failure handling**: for webhooks and email providers, 4xx responses are treated as permanent and are not retried (except 429 from an email provider), while 5xx responses, timeouts, and network errors are retried
 - **Idempotency keys**: scoped per user and enforced by a unique index. The same key with the same payload returns the existing job, and the same key with a different payload returns `409 Conflict` (payloads are compared by fingerprint)
 - **Dead letter log**: permanently failed jobs are preserved with their failure reason and can be replayed with one API call
 - **Job cancellation**: cancel any job that is not currently processing
@@ -104,12 +111,14 @@ stateDiagram-v2
 
 ```
 src/
+├── adapters/       email provider adapters (Resend)
 ├── config/         environment, Redis, constants
 ├── containers/     dependency injection wiring
 ├── controllers/    HTTP handlers
 ├── db/             connection pool, migrations
 ├── entrypoints/    process entry points (api, worker, relay)
 ├── middlewares/    auth, API key, rate limiter, validation, errors
+├── ports/          interfaces that adapters implement
 ├── queues/         BullMQ queues and queue events
 ├── repositories/   SQL access, including the outbox repository
 ├── routes/         Express routers
@@ -178,9 +187,16 @@ POSTGRES_PORT=5432
 ACCESS_TOKEN_SECRET=change_me
 REFRESH_TOKEN_SECRET=change_me
 
+# Used only for system emails such as signup and password reset OTPs
 NODE_MAILER_USER=your_email@example.com
 NODE_MAILER_PASSWORD=your_app_password
+
+# Encrypts users' provider API keys. Must be 32 bytes, as 64 hex characters
+# or base64. Generate one with: openssl rand -hex 32
+ENCRYPTION_KEY=change_me
 ```
+
+The Nodemailer account is never used to deliver a user's jobs. If you lose or change `ENCRYPTION_KEY`, stored provider API keys can no longer be decrypted and users will have to add them again.
 
 ---
 
@@ -225,15 +241,26 @@ x-api-key: ntfy_your_api_key_here
 | PATCH  | `/api/v1/api-key/revoke` | JWT  | Revoke an existing API key |
 | GET    | `/api/v1/api-key/keys`   | JWT  | List your API keys         |
 
+### Email Providers
+
+| Method | Endpoint                             | Auth | Description                                               |
+| ------ | ------------------------------------ | ---- | --------------------------------------------------------- |
+| POST   | `/api/v1/email-provider`             | JWT  | Add a provider. The first one you add becomes the default |
+| GET    | `/api/v1/email-provider`             | JWT  | List your providers (API keys are never returned in full) |
+| PATCH  | `/api/v1/email-provider/:id/default` | JWT  | Make a provider the default                               |
+| DELETE | `/api/v1/email-provider/:id`         | JWT  | Delete a provider                                         |
+
+An account can hold several providers, but only one is the default, and email jobs always use the default. Creating an email job without one returns `400`.
+
 ### Notification Jobs
 
-| Method | Endpoint                           | Auth    | Description                      |
-| ------ | ---------------------------------- | ------- | -------------------------------- |
-| POST   | `/api/v1/notification-jobs/notify` | API Key | Create a notification job        |
-| GET    | `/api/v1/notification-jobs`        | JWT     | List jobs with cursor pagination |
-| GET    | `/api/v1/notification-jobs/stats`  | JWT     | Get delivery statistics          |
-| GET    | `/api/v1/notification-jobs/:id`    | JWT     | Get a specific job               |
-| DELETE | `/api/v1/notification-jobs/:id`    | JWT     | Cancel and delete a job          |
+| Method | Endpoint                           | Auth    | Description                                                    |
+| ------ | ---------------------------------- | ------- | -------------------------------------------------------------- |
+| POST   | `/api/v1/notification-jobs/notify` | API Key | Create a notification job (email jobs need a default provider) |
+| GET    | `/api/v1/notification-jobs`        | JWT     | List jobs with cursor pagination                               |
+| GET    | `/api/v1/notification-jobs/stats`  | JWT     | Get delivery statistics                                        |
+| GET    | `/api/v1/notification-jobs/:id`    | JWT     | Get a specific job                                             |
+| DELETE | `/api/v1/notification-jobs/:id`    | JWT     | Cancel and delete a job                                        |
 
 ### Delivery Logs
 
@@ -251,11 +278,46 @@ x-api-key: ntfy_your_api_key_here
 | DELETE | `/api/v1/dead-letter-logs/:id`        | JWT  | Delete a dead letter record       |
 | POST   | `/api/v1/dead-letter-logs/:id/replay` | JWT  | Replay a failed job               |
 
+### Example: Add an Email Provider
+
+Do this once per account before sending email jobs.
+
+```bash
+curl -X POST http://localhost:3030/api/v1/email-provider \
+  -H "Cookie: access_token=your_jwt_here" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Production Resend",
+    "provider": "resend",
+    "default_from_email": "noreply@yourdomain.com",
+    "api_key": "re_your_resend_api_key"
+  }'
+```
+
+**Response:**
+
+```json
+{
+  "statusCode": 201,
+  "data": {
+    "id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    "name": "Production Resend",
+    "provider": "resend",
+    "default_from_email": "noreply@yourdomain.com",
+    "key_preview": "re_your...",
+    "is_default": true
+  },
+  "message": "Email provider created successfully"
+}
+```
+
+The full API key is encrypted before it is stored and is not returned again.
+
 ### Example: Create a Notification Job
 
 ```bash
 curl -X POST http://localhost:3030/api/v1/notification-jobs/notify \
-  -H "x-api-key: qs_your_api_key_here" \
+  -H "x-api-key: ntfy_your_api_key_here" \
   -H "Content-Type: application/json" \
   -d '{
     "channel": "email",
@@ -274,7 +336,7 @@ curl -X POST http://localhost:3030/api/v1/notification-jobs/notify \
 
 ```json
 {
-  "success": true,
+  "statusCode": 201,
   "data": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
     "channel": "email",
@@ -283,9 +345,12 @@ curl -X POST http://localhost:3030/api/v1/notification-jobs/notify \
     "attempts": 0,
     "max_attempts": 3,
     "created_at": "2026-12-12T10:00:00.000Z"
-  }
+  },
+  "message": "success"
 }
 ```
+
+The email is sent from `payload.from` if you provide it, and from the provider's `default_from_email` otherwise. The sending domain has to be verified with your provider.
 
 The job is returned as `pending`. It is dispatched to the queue by the relay, usually within a second.
 
@@ -304,9 +369,13 @@ curl -X POST http://localhost:3030/api/v1/dead-letter-logs/dlq-uuid-here/replay 
 
 Every job requires an `idempotency_key`, unique per user. Submitting the same key with the same payload returns the existing job and creates nothing new. Submitting it with a different payload returns `409 Conflict`. This protects against network retries creating duplicate notifications.
 
+### Bring Your Own Provider
+
+The service does not send email on your behalf. Each account configures its own provider and credentials, and every email job for that account is delivered through its default provider. If there is no default provider, creating an email job fails with `400`, and if the provider is deleted or its credentials are rejected later, the job fails permanently. Nothing ever falls back to the operator's mail account. Adding a provider to the service means writing one adapter class that implements `EmailProviderPort` and registering it in the email provider container.
+
 ### Retry Strategy
 
-Failed jobs retry with exponential backoff, and each retry waits twice as long as the last. For webhooks, a 4xx response is treated as permanent and skips the remaining retries, while 5xx responses, timeouts, and network errors are retried. After the final attempt, the job moves to the dead letter log instead of being dropped.
+Failed jobs retry with exponential backoff, and each retry waits twice as long as the last. For webhooks, a 4xx response is treated as permanent and skips the remaining retries, while 5xx responses, timeouts, and network errors are retried. For email, a 429 or 5xx from the provider is retried, and any other 4xx (a bad key or an unverified domain, for example) is permanent. After the final attempt, the job moves to the dead letter log instead of being dropped.
 
 ### Dead Letter Log
 
@@ -324,6 +393,7 @@ Significant decisions are recorded in `docs/adr/`.
 
 - [ADR-001: Use the transactional outbox for reliable queue dispatch](docs/adr/001-use-transactional-outbox.md)
 - [ADR-002: Run the API, worker, and relay as separate processes](docs/adr/002-run-api-worker-relay-as-separate-processes.md)
+- [ADR-003: Bring your own provider](docs/adr/003-bring-your-own-provider.md)
 
 ---
 
@@ -334,7 +404,7 @@ pnpm test        # all tests
 pnpm test:unit   # unit tests only
 ```
 
-The suite is 88 unit tests run with Vitest, covering the service layer, the outbox relay, worker behaviour when a job has been deleted, and error handling.
+The suite is 117 unit tests run with Vitest, covering the service layer, the email provider adapter, the outbox relay, worker behaviour when a job has been deleted, and error handling.
 
 Every dependency is mocked, so these tests run without Docker. Integration tests against real PostgreSQL and Redis, including crash and restart scenarios, are on the roadmap below.
 
@@ -366,8 +436,9 @@ What I know is missing, and what I plan to do about it:
 
 - **Integration tests** with real PostgreSQL and Redis: kill a worker mid-job, restart Redis during load, and send duplicate requests concurrently
 - **Race-proof idempotency**: the unique index already prevents duplicates, but concurrent identical requests should resolve to the existing job instead of returning an error
-- **Webhook hardening**: signed payloads and protection against requests to private network addresses
-- **Pluggable email providers** behind a common channel interface
+- **Webhook hardening**: signed payloads and protection against requests to private network addresses (SSRF), since webhook URLs are supplied by users
+- **Key management for provider credentials**: the encryption key is a single environment variable with no rotation, so a managed key and a way to rotate it are still to do
+- **More email providers**: Resend is the only adapter today. The adapter interface is in place, so each new provider is one class (see [ADR-003](docs/adr/003-bring-your-own-provider.md))
 - **Readiness checks and metrics**: the health endpoint only reports liveness today
 - **Load test results** published here
 
