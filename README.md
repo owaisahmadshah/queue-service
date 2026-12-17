@@ -413,19 +413,21 @@ Every dependency is mocked, so these tests run without Docker. Integration tests
 ## Scripts
 
 ```bash
-pnpm dev:all        # run API, workers, and relay concurrently with hot reload
-pnpm dev            # API server only (hot reload)
-pnpm worker:dev     # email and webhook workers only (hot reload)
-pnpm relay:dev      # outbox relay only (hot reload)
-pnpm build          # compile TypeScript to dist/
-pnpm typecheck      # type check without emitting files
-pnpm start          # start compiled API server
-pnpm start:worker   # start compiled workers
-pnpm start:relay    # start compiled outbox relay
-pnpm migrate        # run database migrations
-pnpm test           # run all tests
-pnpm format         # format code with Prettier
-pnpm format:check   # check formatting
+pnpm dev:all          # run API, workers, and relay concurrently with hot reload
+pnpm dev              # API server only (hot reload)
+pnpm worker:dev       # email and webhook workers only (hot reload)
+pnpm relay:dev        # outbox relay only (hot reload)
+pnpm build            # compile TypeScript to dist/
+pnpm typecheck        # type check without emitting files
+pnpm start            # start compiled API server
+pnpm start:worker     # start compiled workers
+pnpm start:relay      # start compiled outbox relay
+pnpm migrate          # run database migrations
+pnpm test             # run all unit tests
+pnpm test:unit        # run all unit tests
+pnpm test:integration # run all integration tests
+pnpm format           # format code with Prettier
+pnpm format:check     # check formatting
 ```
 
 ---
@@ -435,7 +437,6 @@ pnpm format:check   # check formatting
 What I know is missing, and what I plan to do about it:
 
 - **Integration tests** with real PostgreSQL and Redis: kill a worker mid-job, restart Redis during load, and send duplicate requests concurrently
-- **Race-proof idempotency**: the unique index already prevents duplicates, but concurrent identical requests should resolve to the existing job instead of returning an error
 - **Webhook hardening**: signed payloads and protection against requests to private network addresses (SSRF), since webhook URLs are supplied by users
 - **Key management for provider credentials**: the encryption key is a single environment variable with no rotation, so a managed key and a way to rotate it are still to do
 - **More email providers**: Resend is the only adapter today. The adapter interface is in place, so each new provider is one class (see [ADR-003](docs/adr/003-bring-your-own-provider.md))
