@@ -17,6 +17,7 @@ import { DeadLetterLogsService } from "./dead-letter-logs-service.js"
 import { pool, with_transaction } from "../db/pool.js"
 import { OutboxRepository } from "../repositories/outbox-jobs-repository.js"
 import { EmailProviderService } from "./email-provider-service.js"
+import { is_postgres_error } from "../types/postgres-error-type.js"
 
 @injectable()
 export class NotificationJobService {
@@ -40,8 +41,6 @@ export class NotificationJobService {
   async create(
     data: Omit<CreateNotificationJob, "status">
   ): Promise<NotificationJobResponse> {
-    // If someone intentionally want to add two exact same jobs it will return the existing job
-    // Fix it
     const current_request_hash =
       this.crypto_service.gen_idempotency_key_fingerprint({
         channel: data.channel,
@@ -50,51 +49,65 @@ export class NotificationJobService {
         user_id: data.user_id!,
       })
 
-    const existing_job =
-      await this.notification_job_repository.find_by_idempotency(
-        data.user_id!,
-        data.idempotency_key
-      )
+    try {
+      // Users with default providers are allowed to create jobs
+      if (data.channel === "email") {
+        const default_provider =
+          await this.email_provider_service.find_default_by_user_id(
+            data.user_id!
+          )
 
-    if (existing_job) {
-      if (existing_job.request_hash === current_request_hash) {
-        return existing_job
-      } else {
+        if (!default_provider) {
+          throw new ApiError(
+            400,
+            "No default email provider configured for this account"
+          )
+        }
+      }
+
+      const created_job = await with_transaction(async (tx) => {
+        const job = await this.notification_job_repository.create(
+          {
+            ...data,
+            user_id: data.user_id!,
+            request_hash: current_request_hash,
+            status: "pending",
+          },
+          tx
+        )
+        await this.outbox_repository.create(job.id, tx)
+        return job
+      })
+
+      return created_job
+    } catch (error) {
+      if (
+        is_postgres_error(error) &&
+        error.code === "23505" &&
+        error.constraint === "idx_user_idempotency_active"
+      ) {
+        const existing_job =
+          await this.notification_job_repository.find_by_idempotency(
+            data.user_id!,
+            data.idempotency_key
+          )
+
+        if (!existing_job) {
+          throw error
+        }
+
+        if (existing_job.request_hash === current_request_hash) {
+          return existing_job
+        }
+
         throw new ApiError(
           409,
           "Idempotency key collision: This key is already assigned to a different request payload."
         )
       }
+
+      throw error
     }
-
-    // Users with default providers are allowed to create jobs
-    if (data.channel === "email") {
-      const default_provider =
-        await this.email_provider_service.find_default_by_user_id(data.user_id!)
-
-      if (!default_provider) {
-        throw new ApiError(
-          400,
-          "No default email provider configured for this account"
-        )
-      }
-    }
-
-    const created_job = await with_transaction(async (tx) => {
-      const job = await this.notification_job_repository.create(
-        {
-          ...data,
-          user_id: data.user_id!,
-          request_hash: current_request_hash,
-          status: "pending",
-        },
-        tx
-      )
-      await this.outbox_repository.create(job.id, tx)
-      return job
-    })
-
-    return created_job
   }
 
   async update_status(id: string, status: NotificationJobStatus) {

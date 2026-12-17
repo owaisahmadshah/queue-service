@@ -60,6 +60,12 @@ const make_create_input = (overrides: Record<string, any> = {}): any => ({
   ...overrides,
 })
 
+const make_pg_error = (code: string, constraint?: string) =>
+  Object.assign(new Error("duplicate key value violates unique constraint"), {
+    code,
+    constraint,
+  })
+
 const make_mocks = () => ({
   notification_job_repository: make_notification_job_repository(),
   crypto_service: make_crypto_service(),
@@ -106,9 +112,6 @@ describe("NotificationJobService", () => {
       vi.mocked(
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
-      vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
       vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
         created_job
       )
@@ -117,7 +120,9 @@ describe("NotificationJobService", () => {
       const result = await service.create(input)
 
       expect(result).toEqual(created_job)
-
+      expect(
+        mocks.notification_job_repository.find_by_idempotency
+      ).not.toHaveBeenCalled()
       expect(mocks.notification_job_repository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           user_id: input.user_id,
@@ -140,9 +145,6 @@ describe("NotificationJobService", () => {
       vi.mocked(
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
-      vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
       vi.mocked(
         mocks.email_provider_service.find_default_by_user_id!
       ).mockResolvedValue(null)
@@ -167,9 +169,6 @@ describe("NotificationJobService", () => {
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
       vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
-      vi.mocked(
         mocks.email_provider_service.find_default_by_user_id!
       ).mockResolvedValue(null)
       vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
@@ -185,13 +184,16 @@ describe("NotificationJobService", () => {
       ).not.toHaveBeenCalled()
     })
 
-    it("should return existing job when idempotency key and payload hash match", async () => {
+    it("should return existing job on idempotency constraint violation when payload hash matches", async () => {
       const input = make_create_input()
       const existing_job = make_job({ request_hash: "hash-xyz" })
 
       vi.mocked(
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
+      vi.mocked(mocks.notification_job_repository.create!).mockRejectedValue(
+        make_pg_error("23505", "idx_user_idempotency_active")
+      )
       vi.mocked(
         mocks.notification_job_repository.find_by_idempotency!
       ).mockResolvedValue(existing_job)
@@ -199,18 +201,22 @@ describe("NotificationJobService", () => {
       const result = await service.create(input)
 
       expect(result).toEqual(existing_job)
-
-      expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
+      expect(
+        mocks.notification_job_repository.find_by_idempotency
+      ).toHaveBeenCalledWith(input.user_id, input.idempotency_key)
       expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
     })
 
-    it("should throw 409 when idempotency key exists but payload hash differs", async () => {
+    it("should throw 409 on idempotency constraint violation when payload hash differs", async () => {
       const input = make_create_input()
       const existing_job = make_job({ request_hash: "different-hash" })
 
       vi.mocked(
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
+      vi.mocked(mocks.notification_job_repository.create!).mockRejectedValue(
+        make_pg_error("23505", "idx_user_idempotency_active")
+      )
       vi.mocked(
         mocks.notification_job_repository.find_by_idempotency!
       ).mockResolvedValue(existing_job)
@@ -220,7 +226,41 @@ describe("NotificationJobService", () => {
         statusCode: 409,
       })
 
-      expect(mocks.notification_job_repository.create).not.toHaveBeenCalled()
+      expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
+    })
+
+    it("should rethrow original error if duplicate job is not found after constraint violation", async () => {
+      const pg_error = make_pg_error("23505", "idx_user_idempotency_active")
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(mocks.notification_job_repository.create!).mockRejectedValue(
+        pg_error
+      )
+      vi.mocked(
+        mocks.notification_job_repository.find_by_idempotency!
+      ).mockResolvedValue(null)
+
+      await expect(service.create(make_create_input())).rejects.toBe(pg_error)
+      expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
+    })
+
+    it("should rethrow unique constraint error from an unrelated constraint", async () => {
+      const pg_error = make_pg_error("23505", "some_other_constraint")
+
+      vi.mocked(
+        mocks.crypto_service.gen_idempotency_key_fingerprint!
+      ).mockReturnValue("hash-xyz")
+      vi.mocked(mocks.notification_job_repository.create!).mockRejectedValue(
+        pg_error
+      )
+
+      await expect(service.create(make_create_input())).rejects.toBe(pg_error)
+      expect(
+        mocks.notification_job_repository.find_by_idempotency
+      ).not.toHaveBeenCalled()
+      expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
     })
 
     it("should generate fingerprint from channel, payload, priority, and user_id", async () => {
@@ -229,9 +269,6 @@ describe("NotificationJobService", () => {
       vi.mocked(
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
-      vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
       vi.mocked(mocks.notification_job_repository.create!).mockResolvedValue(
         make_job()
       )
@@ -253,9 +290,6 @@ describe("NotificationJobService", () => {
       vi.mocked(
         mocks.crypto_service.gen_idempotency_key_fingerprint!
       ).mockReturnValue("hash-xyz")
-      vi.mocked(
-        mocks.notification_job_repository.find_by_idempotency!
-      ).mockResolvedValue(null)
       vi.mocked(mocks.notification_job_repository.create!).mockRejectedValue(
         new Error("DB connection lost")
       )
@@ -264,6 +298,9 @@ describe("NotificationJobService", () => {
         "DB connection lost"
       )
 
+      expect(
+        mocks.notification_job_repository.find_by_idempotency
+      ).not.toHaveBeenCalled()
       expect(mocks.outbox_repository.create).not.toHaveBeenCalled()
     })
   })
