@@ -4,6 +4,7 @@ import { ApiKeyRepository } from "../repositories/api-key-repository.js"
 import { ApiError } from "../utils/api-error.js"
 import type { CreateApiKey, RevokeApiKey } from "../types/api-key-type.js"
 import { CryptoService } from "./crypto-service.js"
+import logger from "../utils/logger.js"
 
 @injectable()
 export class ApiKeyService {
@@ -66,7 +67,9 @@ export class ApiKeyService {
       throw new ApiError(401, "Invalid or revoked API key")
     }
 
-    this.api_key_repository.update_last_used(incoming_hash).catch(console.error)
+    this.api_key_repository.update_last_used(incoming_hash).catch((error) => {
+      logger.error("Failed to update API key last_used_at", { error })
+    })
 
     return key_data
   }

@@ -1,3 +1,5 @@
+process.env.SERVICE_NAME ??= "relay"
+
 import "reflect-metadata"
 import "../containers/index.js"
 import { container } from "tsyringe"

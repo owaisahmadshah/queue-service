@@ -31,6 +31,12 @@ export class WebhookWorker {
       QUEUE_NAMES.WEBHOOK,
       async (job: Job) => {
         const job_id = job.data.id
+        const attempt = job.attemptsMade + 1
+        const job_logger = logger.child({
+          job_id,
+          channel: "webhook",
+          attempt,
+        })
 
         const current_job =
           await this.notification_job_service.get_by_id(job_id)
@@ -49,6 +55,7 @@ export class WebhookWorker {
               "processing"
             )
             await this.notification_job_service.increment_attempts(job_id)
+            job_logger.info("Processing job")
           }))
         ) {
           return
@@ -74,6 +81,10 @@ export class WebhookWorker {
             duration_ms: Date.now() - start_time,
             attempted_at: new Date(),
           })
+
+          job_logger.info("Job delivered", {
+            duration_ms: Date.now() - start_time,
+          })
         } catch (error) {
           const is_permanent = error instanceof PermanentWebhookError
 
@@ -97,11 +108,22 @@ export class WebhookWorker {
             attempted_at: new Date(),
           })
 
+          job_logger.error("Job attempt failed", {
+            error: message,
+            is_permanent,
+            duration_ms: Date.now() - start_time,
+          })
+
           if (
             is_permanent ||
             job.attemptsMade + 1 >= (job.opts?.attempts ?? 1)
           ) {
             await this.dead_letter(job_id, message)
+            logger.error("Job moved to dead letter queue", {
+              job_id,
+              channel: "webhook",
+              reason: message,
+            })
           }
 
           if (is_permanent) {

@@ -29,13 +29,13 @@ app.use(
   morgan(morganFormat, {
     stream: {
       write: (message: string) => {
-        const logObject = {
-          method: message.split(" ")[0],
-          url: message.split(" ")[1],
-          status: message.split(" ")[2],
-          responseTime: message.split(" ")[3],
-        }
-        logger.info(JSON.stringify(logObject))
+        const [method, url, status, response_time] = message.trim().split(" ")
+        logger.info("HTTP request", {
+          method,
+          url,
+          status: Number(status),
+          response_time_ms: Number(response_time),
+        })
       },
     },
   })

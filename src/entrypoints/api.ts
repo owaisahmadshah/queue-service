@@ -1,3 +1,5 @@
+process.env.SERVICE_NAME ??= "api"
+
 import "reflect-metadata"
 import { container } from "tsyringe"
 
@@ -10,7 +12,7 @@ import { GracefulShutDown } from "../services/graceful-shutdown-service.js"
 import logger from "../utils/logger.js"
 
 const server = app.listen(env.PORT, () => {
-  logger.info(`Server is running on PORT ${env.PORT}`)
+  logger.info("Server started", { port: env.PORT })
 })
 
 const shutdown = new GracefulShutDown()
