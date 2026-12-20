@@ -26,3 +26,7 @@ export async function with_transaction<T>(
     tx.release()
   }
 }
+
+export async function ping_postgres(): Promise<void> {
+  await pool.query("SELECT 1")
+}
