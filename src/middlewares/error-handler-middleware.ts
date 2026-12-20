@@ -1,6 +1,7 @@
 import type { ErrorRequestHandler } from "express"
 import type { Request, Response, NextFunction } from "express"
 import { ApiError } from "../utils/api-error.js"
+import logger from "../utils/logger.js"
 
 const error_handler: ErrorRequestHandler = (
   err: any,
@@ -40,6 +41,15 @@ const error_handler: ErrorRequestHandler = (
     message: error.message,
     errors: error.errors ?? [],
     ...(process.env.NODE_ENV === "development" ? { stack: error.stack } : {}),
+  }
+
+  if (error.statusCode >= 500) {
+    logger.error("Unhandled server error", {
+      status_code: error.statusCode,
+      method: req.method,
+      url: req.originalUrl,
+      error,
+    })
   }
 
   res.status(error.statusCode).json(response)

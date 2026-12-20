@@ -1,5 +1,4 @@
 import { inject, injectable } from "tsyringe"
-import type { JobsOptions } from "bullmq"
 
 import type {
   CreateNotificationJob,
@@ -18,6 +17,7 @@ import { pool, with_transaction } from "../db/pool.js"
 import { OutboxRepository } from "../repositories/outbox-jobs-repository.js"
 import { EmailProviderService } from "./email-provider-service.js"
 import { is_postgres_error } from "../types/postgres-error-type.js"
+import logger from "../utils/logger.js"
 
 @injectable()
 export class NotificationJobService {
@@ -79,6 +79,13 @@ export class NotificationJobService {
         return job
       })
 
+      logger.info("Notification job created", {
+        job_id: created_job.id,
+        channel: created_job.channel,
+        user_id: created_job.user_id,
+        priority: created_job.priority,
+      })
+
       return created_job
     } catch (error) {
       if (
@@ -97,6 +104,12 @@ export class NotificationJobService {
         }
 
         if (existing_job.request_hash === current_request_hash) {
+          logger.info("Idempotent request returned existing job", {
+            job_id: existing_job.id,
+            channel: existing_job.channel,
+            user_id: data.user_id,
+          })
+
           return existing_job
         }
 
@@ -207,6 +220,12 @@ export class NotificationJobService {
       await this.dead_letter_logs_service.delete_logs_by_job_id(id, tx)
       await this.delivery_logs_service.delete_logs_by_job_id(id, tx)
       await this.notification_job_repository.delete_job(id, user_id, tx)
+
+      logger.info("Notification job deleted", {
+        job_id: id,
+        channel: job.channel,
+        user_id,
+      })
 
       await tx.query("COMMIT")
     } catch (error) {

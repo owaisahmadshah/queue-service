@@ -1,3 +1,5 @@
+process.env.SERVICE_NAME ??= "worker"
+
 import "reflect-metadata"
 import "../containers/index.js"
 import { container } from "tsyringe"
@@ -18,4 +20,4 @@ shutdown.register_worker(email_worker.instance)
 shutdown.register_worker(webhook_worker.instance)
 shutdown.listen(pool, redis_connection)
 
-logger.info("Worker is running...")
+logger.info("Worker is running")

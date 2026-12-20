@@ -108,6 +108,12 @@ export class OutboxRelay {
   }
 
   private async dispatch_job(job: ClaimedOutboxJob) {
+    const job_logger = logger.child({
+      job_id: job.id,
+      outbox_id: job.outbox_id,
+      channel: job.channel,
+    })
+
     const delay = job.scheduled_at
       ? Math.max(0, new Date(job.scheduled_at).getTime() - Date.now())
       : 0
@@ -132,5 +138,7 @@ export class OutboxRelay {
     } else if (job.channel === "webhook") {
       await this.notification_queue.add_webhook_job(payload, opts)
     }
+
+    job_logger.info("Outbox job dispatched", { delay_ms: delay })
   }
 }

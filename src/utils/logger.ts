@@ -1,34 +1,30 @@
 import { createLogger, format, transports } from "winston"
-const { combine, timestamp, json, colorize } = format
 
-// Custom format for console logging with colors
-const consoleLogFormat = format.combine(
+const is_prod = process.env.NODE_ENV === "production"
+
+const dev_format = format.combine(
   format.colorize(),
-  format.printf(({ level, message, timestamp }) => {
-    return `${level}: ${message}`
+  format.timestamp({ format: "HH:mm:ss" }),
+  format.errors({ stack: true }),
+  format.printf(({ level, message, timestamp, ...meta }) => {
+    const extra = Object.keys(meta).length ? ` ${JSON.stringify(meta)}` : ""
+    return `${timestamp} ${level}: ${message}${extra}`
   })
 )
 
-// Create a Winston logger
-const logger = createLogger({
-  level: "info",
-  format: combine(colorize(), timestamp(), json()),
-  transports: [
-    new transports.Console({
-      format: consoleLogFormat,
-    }),
-    new transports.File({ filename: "app.log" }),
-  ],
+const prod_format = format.combine(
+  format.timestamp(),
+  format.errors({ stack: true }),
+  format.json()
+)
+
+export const logger = createLogger({
+  level: process.env.LOG_LEVEL ?? (is_prod ? "info" : "debug"),
+  defaultMeta: {
+    service: process.env.SERVICE_NAME ?? "queue-service",
+  },
+  format: is_prod ? prod_format : dev_format,
+  transports: [new transports.Console()],
 })
-
-/*
------------USAGE-------------
-import logger from "./logger"
-
-logger.info("This is an info message")
-logger.error("This is an error message")
-logger.warn("This is a warning message")
-logger.debug("This is a debug message")
-*/
 
 export default logger
