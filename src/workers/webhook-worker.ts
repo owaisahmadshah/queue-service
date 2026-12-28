@@ -10,6 +10,11 @@ import { PermanentWebhookError } from "../utils/permanent-webhook-error.js"
 import { ApiError } from "../utils/api-error.js"
 import logger from "../utils/logger.js"
 import { DeadLetterLogsService } from "../services/dead-letter-logs-service.js"
+import {
+  job_attempts_total,
+  job_failures_total,
+  job_duration_seconds,
+} from "../utils/metrics.js"
 
 @injectable()
 export class WebhookWorker {
@@ -55,6 +60,7 @@ export class WebhookWorker {
               "processing"
             )
             await this.notification_job_service.increment_attempts(job_id)
+            job_attempts_total.inc({ channel: "webhook" })
             job_logger.info("Processing job")
           }))
         ) {
@@ -82,11 +88,25 @@ export class WebhookWorker {
             attempted_at: new Date(),
           })
 
+          job_duration_seconds.observe(
+            { channel: "webhook", status: "completed" },
+            (Date.now() - start_time) / 1000
+          )
+
           job_logger.info("Job delivered", {
             duration_ms: Date.now() - start_time,
           })
         } catch (error) {
           const is_permanent = error instanceof PermanentWebhookError
+
+          job_duration_seconds.observe(
+            { channel: "webhook", status: "failed" },
+            (Date.now() - start_time) / 1000
+          )
+          job_failures_total.inc({
+            channel: "webhook",
+            failure_type: is_permanent ? "permanent" : "retryable",
+          })
 
           if (
             !(await this.run_for_existing_job(job_id, () =>
