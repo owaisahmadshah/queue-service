@@ -171,6 +171,7 @@ The server starts on `http://localhost:3030` by default.
 
 ```env
 PORT=3030
+METRICS_PORT=9091
 NODE_ENV=DEVELOPMENT
 CORS_ORIGIN=*
 
@@ -194,6 +195,11 @@ NODE_MAILER_PASSWORD=your_app_password
 # Encrypts users' provider API keys. Must be 32 bytes, as 64 hex characters
 # or base64. Generate one with: openssl rand -hex 32
 ENCRYPTION_KEY=change_me
+
+DELIVERY_LOG_RETENTION_DAYS=30
+OUTBOX_RETENTION_DAYS=15
+RETENTION_BATCH_SIZE=1000
+RETENTION_INTERVAL_MS=86400000
 ```
 
 The Nodemailer account is never used to deliver a user's jobs. If you lose or change `ENCRYPTION_KEY`, stored provider API keys can no longer be decrypted and users will have to add them again.
@@ -214,9 +220,10 @@ x-api-key: ntfy_your_api_key_here
 
 ### Health
 
-| Method | Endpoint         | Auth | Description                |
-| ------ | ---------------- | ---- | -------------------------- |
-| GET    | `/api/v1/health` | None | Liveness check, returns OK |
+| Method | Endpoint               | Auth | Description                                            |
+| ------ | ---------------------- | ---- | ------------------------------------------------------ |
+| GET    | `/api/v1/health/live`  | None | Liveness check, returns `200 OK`                       |
+| GET    | `/api/v1/health/ready` | None | Readiness check for PostgreSQL and Redis (`200`/`503`) |
 
 ### User
 
@@ -404,7 +411,7 @@ pnpm test        # all tests
 pnpm test:unit   # unit tests only
 ```
 
-The suite is 117 unit tests run with Vitest, covering the service layer, the email provider adapter, the outbox relay, worker behaviour when a job has been deleted, and error handling.
+Unit tests run with Vitest, covering the service layer, the email provider adapter, the outbox relay, worker behaviour when a job has been deleted, and error handling.
 
 Every dependency is mocked, so these tests run without Docker. Integration tests against real PostgreSQL and Redis, including crash and restart scenarios, are on the roadmap below.
 
@@ -440,7 +447,7 @@ What I know is missing, and what I plan to do about it:
 - **Webhook hardening**: signed payloads and protection against requests to private network addresses (SSRF), since webhook URLs are supplied by users
 - **Key management for provider credentials**: the encryption key is a single environment variable with no rotation, so a managed key and a way to rotate it are still to do
 - **More email providers**: Resend is the only adapter today. The adapter interface is in place, so each new provider is one class (see [ADR-003](docs/adr/003-bring-your-own-provider.md))
-- **Readiness checks and metrics**: the health endpoint only reports liveness today
+- **Index review**: run `EXPLAIN ANALYZE` against the list and stats queries
 - **Load test results** published here
 
 ---
