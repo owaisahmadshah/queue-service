@@ -15,6 +15,7 @@ const envSchema = z.object({
   NODE_MAILER_USER: z.string(),
   NODE_MAILER_PASSWORD: z.string(),
   ENCRYPTION_KEY: z.string(),
+  METRICS_PORT: z.string().transform(Number).default(9091),
 })
 
 const parsed = envSchema.safeParse(process.env)

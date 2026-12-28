@@ -12,6 +12,11 @@ import type { EmailProviderType } from "../types/email-provider-type.js"
 import type { EmailProviderPort } from "../ports/notification-channel.port.js"
 import { EmailProviderService } from "../services/email-provider-service.js"
 import { PermanentDeliveryError } from "../utils/permanent-delivery-error.js"
+import {
+  job_attempts_total,
+  job_failures_total,
+  job_duration_seconds,
+} from "../utils/metrics.js"
 
 @injectable()
 export class EmailWorker {
@@ -59,6 +64,7 @@ export class EmailWorker {
               "processing"
             )
             await this.notification_job_service.increment_attempts(job_id)
+            job_attempts_total.inc({ channel: "email" })
             job_logger.info("Processing job")
           }))
         ) {
@@ -118,11 +124,25 @@ export class EmailWorker {
             attempted_at: new Date(),
           })
 
+          job_duration_seconds.observe(
+            { channel: "email", status: "completed" },
+            (Date.now() - start_time) / 1000
+          )
+
           job_logger.info("Job delivered", {
             duration_ms: Date.now() - start_time,
           })
         } catch (error) {
           const is_permanent = error instanceof PermanentDeliveryError
+
+          job_duration_seconds.observe(
+            { channel: "email", status: "failed" },
+            (Date.now() - start_time) / 1000
+          )
+          job_failures_total.inc({
+            channel: "email",
+            failure_type: is_permanent ? "permanent" : "retryable",
+          })
 
           if (
             !(await this.run_for_existing_job(job_id, () =>
