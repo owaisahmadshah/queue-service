@@ -3,17 +3,20 @@ import type { Queue, Worker } from "bullmq"
 import { Redis } from "ioredis"
 import type { Pool } from "pg"
 
-import type { OutboxRelay } from "../workers/outbox-relay.js"
 import logger from "../utils/logger.js"
 
 const FORCE_EXIT_MS = 25_000
+
+interface Stoppable {
+  stop(): Promise<void>
+}
 
 export class GracefulShutDown {
   private is_shutting_down = false
   private servers: Server[] = []
   private workers: Worker[] = []
   private queues: Queue[] = []
-  private relays: OutboxRelay[] = []
+  private relays: Stoppable[] = []
 
   register_server(server: Server) {
     this.servers.push(server)
@@ -27,7 +30,7 @@ export class GracefulShutDown {
     this.queues.push(queue)
   }
 
-  register_relay(relay: OutboxRelay) {
+  register_relay(relay: Stoppable) {
     this.relays.push(relay)
   }
 

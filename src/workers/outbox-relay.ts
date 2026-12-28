@@ -12,13 +12,10 @@ import logger from "../utils/logger.js"
 @injectable()
 export class OutboxRelay {
   private timer: NodeJS.Timeout | null = null
-  private cleanup_timer: NodeJS.Timeout | null = null
   private is_polling = false
   private is_stopped = false
   private readonly batch_size = 50
   private readonly poll_interval_ms = 500
-  private readonly cleanup_interval_ms = 60 * 60 * 1000 // 1 hour
-  private readonly retention_hours = 24
 
   constructor(
     @inject(OutboxRepository)
@@ -30,10 +27,6 @@ export class OutboxRelay {
   start() {
     this.is_stopped = false
     this.schedule_next(0)
-    this.cleanup_timer = setInterval(() => {
-      void this.cleanup()
-    }, this.cleanup_interval_ms)
-    this.cleanup_timer.unref()
     logger.info("OutboxRelay started")
   }
 
@@ -42,10 +35,6 @@ export class OutboxRelay {
     if (this.timer) {
       clearTimeout(this.timer)
       this.timer = null
-    }
-    if (this.cleanup_timer) {
-      clearInterval(this.cleanup_timer)
-      this.cleanup_timer = null
     }
     while (this.is_polling) {
       await new Promise((resolve) => setTimeout(resolve, 25))
@@ -91,19 +80,6 @@ export class OutboxRelay {
       return 0
     } finally {
       this.is_polling = false
-    }
-  }
-
-  async cleanup(): Promise<void> {
-    try {
-      const deleted = await this.outbox_repository.delete_processed_older_than(
-        this.retention_hours
-      )
-      if (deleted > 0) {
-        logger.info(`OutboxRelay cleaned up ${deleted} processed outbox rows`)
-      }
-    } catch (error) {
-      logger.error("OutboxRelay cleanup failed:", error)
     }
   }
 

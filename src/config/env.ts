@@ -16,6 +16,14 @@ const envSchema = z.object({
   NODE_MAILER_PASSWORD: z.string(),
   ENCRYPTION_KEY: z.string(),
   METRICS_PORT: z.string().transform(Number).default(9091),
+  DELIVERY_LOG_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+  OUTBOX_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
+  RETENTION_BATCH_SIZE: z.coerce.number().int().positive().default(1000),
+  RETENTION_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(24 * 60 * 60 * 1000), // 24h
 })
 
 const parsed = envSchema.safeParse(process.env)
