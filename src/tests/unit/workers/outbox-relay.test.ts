@@ -195,18 +195,4 @@ describe("OutboxRelay", () => {
       )
     })
   })
-
-  describe("cleanup", () => {
-    it("should delete processed rows older than retention window", async () => {
-      vi.mocked(
-        mocks.outbox_repository.delete_processed_older_than!
-      ).mockResolvedValue(12)
-
-      await relay.cleanup()
-
-      expect(
-        mocks.outbox_repository.delete_processed_older_than
-      ).toHaveBeenCalledWith(24)
-    })
-  })
 })

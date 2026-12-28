@@ -8,3 +8,7 @@ CREATE TABLE IF NOT EXISTS outbox_jobs (
 CREATE INDEX idx_outbox_jobs_pending 
 ON outbox_jobs (created_at ASC) 
 WHERE status = 'pending';
+
+CREATE INDEX IF NOT EXISTS idx_outbox_jobs_published_created_at
+  ON outbox_jobs (created_at)
+  WHERE status = 'processed';
