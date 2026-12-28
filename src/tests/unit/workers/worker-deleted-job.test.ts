@@ -108,7 +108,8 @@ describe("workers handling deleted jobs", () => {
         channel_service.send_email ?? channel_service.send_webhook
       ).not.toHaveBeenCalled()
       expect(warn_spy).toHaveBeenCalledWith(
-        "Notification job job-id no longer exists; skipping"
+        "Notification job no longer exists; skipping",
+        { job_id: "job-id" }
       )
     }
   )

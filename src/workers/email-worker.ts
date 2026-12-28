@@ -208,7 +208,7 @@ export class EmailWorker {
       return true
     } catch (error) {
       if (error instanceof ApiError && error.statusCode === 404) {
-        logger.warn(`Notification job ${job_id} no longer exists; skipping`)
+        logger.warn("Notification job no longer exists; skipping", { job_id })
         return false
       }
 
