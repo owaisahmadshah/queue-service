@@ -1,5 +1,7 @@
 # Queue Service
 
+[![CI](https://github.com/owaisahmadshah/queue-service/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/owaisahmadshah/queue-service/actions/workflows/ci.yml)
+
 A background job processing service for reliable notification delivery. Post a job through a REST API and the service takes care of queuing, delivery, retries, logging, and failure handling, so your application doesn't have to.
 
 Built with **Node.js**, **TypeScript**, **BullMQ**, **Redis**, and **PostgreSQL**.
