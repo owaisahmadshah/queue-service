@@ -64,7 +64,7 @@ Processed outbox rows are deleted by the relay after 24 hours so the table does 
 - **Encrypted provider credentials**: API keys are encrypted at rest with AES-256-GCM, and only a short preview is ever returned by the API
 - **Transactional outbox**: jobs are never lost between PostgreSQL and Redis
 - **Retries with exponential backoff**: failed jobs retry after 1 minute, then 2, then 4, up to `max_attempts`
-- **Smart failure handling**: for webhooks and email providers, 4xx responses are treated as permanent and are not retried (except 429 from an email provider), while 5xx responses, timeouts, and network errors are retried
+- **Smart failure handling**: for webhooks and email providers, 4xx responses are treated as permanent and are not retried (except 429, and 408 for webhooks), while 5xx responses, timeouts, and network errors are retried
 - **Idempotency keys**: scoped per user and enforced by a unique index. The same key with the same payload returns the existing job, and the same key with a different payload returns `409 Conflict` (payloads are compared by fingerprint)
 - **Dead letter log**: permanently failed jobs are preserved with their failure reason and can be replayed with one API call
 - **Job cancellation**: cancel any job that is not currently processing
@@ -382,7 +382,7 @@ The service does not send email on your behalf. Each account configures its own 
 
 ### Retry Strategy
 
-Failed jobs retry with exponential backoff, and each retry waits twice as long as the last. For webhooks, a 4xx response is treated as permanent and skips the remaining retries, while 5xx responses, timeouts, and network errors are retried. For email, a 429 or 5xx from the provider is retried, and any other 4xx (a bad key or an unverified domain, for example) is permanent. After the final attempt, the job moves to the dead letter log instead of being dropped.
+Failed jobs retry with exponential backoff, and each retry waits twice as long as the last. For webhooks, a 4xx response other than 408 or 429 is treated as permanent and skips the remaining retries, while 408, 429, 5xx responses, timeouts, and network errors are retried.
 
 ### Dead Letter Log
 
