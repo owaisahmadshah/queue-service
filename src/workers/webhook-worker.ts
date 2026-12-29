@@ -80,13 +80,18 @@ export class WebhookWorker {
             return
           }
 
-          await this.delivery_logs_service.create_log({
-            job_id,
-            attempt: job.attemptsMade + 1,
-            status: "completed",
-            duration_ms: Date.now() - start_time,
-            attempted_at: new Date(),
-          })
+          // Already sent: nothing below may fail the job, or it sends again
+          try {
+            await this.delivery_logs_service.create_log({
+              job_id,
+              attempt: job.attemptsMade + 1,
+              status: "completed",
+              duration_ms: Date.now() - start_time,
+              attempted_at: new Date(),
+            })
+          } catch (error) {
+            job_logger.error("Failed to record delivery log", { error })
+          }
 
           job_duration_seconds.observe(
             { channel: "webhook", status: "completed" },
@@ -163,6 +168,16 @@ export class WebhookWorker {
     return this.worker
   }
 
+  /**
+   * Runs a job mutation only if the job still exists in PostgreSQL.
+   *
+   * A user can delete a job right after the worker's initial `get_by_id` check.
+   * Without this guard, a 404 from `update_status` or `increment_attempts` would
+   * look like a delivery failure and cause BullMQ to retry a deleted job.
+   *
+   * Returns `true` on success, `false` if the job was deleted (skip quietly),
+   * and rethrows all other errors so BullMQ retries them as usual.
+   */
   private async run_for_existing_job(
     job_id: string,
     operation: () => Promise<unknown>

@@ -33,14 +33,16 @@ export class WebhookService {
       clearTimeout(timeout)
     }
 
-    if (response.status >= 400 && response.status < 500) {
+    const is_temporary = [408, 429].includes(response.status)
+
+    if (response.status >= 400 && response.status < 500 && !is_temporary) {
       throw new PermanentWebhookError(
-        `Webhook rejected with ${response.status} — not retrying`
+        `Webhook rejected with ${response.status}, not retrying`
       )
     }
 
-    if (response.status >= 500) {
-      throw new Error(`Webhook failed with ${response.status} — will retry`)
+    if (response.status >= 500 || is_temporary) {
+      throw new Error(`Webhook failed with ${response.status}, will retry`)
     }
   }
 }
