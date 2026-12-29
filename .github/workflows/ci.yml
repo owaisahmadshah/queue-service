@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Test and Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: queue_service_db
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U user -d queue_service_db"
+          --health-interval 5s
+          --health-retries 10
+      redis:
+        image: redis-7
+        ports: ["6379:6379"]
+
+    env:
+      NODE_ENV: test
+      REDIS_HOST: 127.0.0.1
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DATABASE: queue_service_db
+      ACCESS_TOKEN_SECRET: ci_access
+      REFRESH_TOKEN_SECRET: ci_refresh
+      NODE_MAILER_USER: ci@example.com
+      NODE_MAILER_PASSWORD: ci_password
+      ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.4.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm exec tsx src/db/migrate.ts
+      - run: pnpm test:integration
+      - run: pnpm build
