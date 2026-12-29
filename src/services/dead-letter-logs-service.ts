@@ -120,7 +120,7 @@ export class DeadLetterLogsService {
       payload: dlq_record.payload,
       priority: original_job.priority,
       max_attempts: original_job.max_attempts,
-      idempotency_key: `replay_${dlq_id}_${Date.now()}`,
+      idempotency_key: `replay_${dlq_id}`,
       scheduled_at: null,
     })
 

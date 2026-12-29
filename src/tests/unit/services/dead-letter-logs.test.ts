@@ -275,7 +275,7 @@ describe("DeadLetterLogsService", () => {
 
       expect(mocks.notification_service.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          idempotency_key: expect.stringContaining("replay_dlq-uuid-123_"),
+          idempotency_key: expect.stringContaining("replay_dlq-uuid-123"),
         })
       )
 

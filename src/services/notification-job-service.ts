@@ -47,6 +47,9 @@ export class NotificationJobService {
         payload: data.payload,
         priority: data.priority,
         user_id: data.user_id!,
+        ...(data.scheduled_at
+          ? { scheduled_at: new Date(data.scheduled_at).toISOString() }
+          : {}),
       })
 
     try {

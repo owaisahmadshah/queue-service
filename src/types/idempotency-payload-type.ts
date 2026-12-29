@@ -3,4 +3,5 @@ export interface IdempotencyPayload {
   payload: Record<string, any>
   priority: number
   user_id: string
+  scheduled_at?: string
 }

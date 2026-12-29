@@ -5,7 +5,7 @@ export const DEF_MAX_ATTEMPTS = 3
 export const REDIS_KEYS = {
   otp: (email: string) => `otp:email:${email}`,
   otp_attempts: (email: string) => `otp:attempts:${email}`,
-  rl_api: (api_key: string) => `rl:api_key:${api_key}`,
+  rl_api: (api_key_id: string) => `rl:api_key:${api_key_id}`,
   rl_user: (user_id: string) => `rl:user:${user_id}`,
   rl_anon: (ip: string) => `rl:anon:${ip}`,
 } as const

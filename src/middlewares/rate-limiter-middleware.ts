@@ -19,10 +19,10 @@ export class RateLimiterMiddleware {
       let redis_key: string | null = null
       let config: RateLimitConfig = RL_LIMITS.ANONYMOUS
 
-      const api_key = req.headers["x-api-key"] as string
+      const api_key_id = req.api_key_metadata?.id
 
-      if (api_key) {
-        redis_key = REDIS_KEYS.rl_api(api_key)
+      if (api_key_id) {
+        redis_key = REDIS_KEYS.rl_api(api_key_id)
         config = RL_LIMITS.API_KEY
       } else if (req.user && req.user.id) {
         redis_key = REDIS_KEYS.rl_user(req.user.id)
