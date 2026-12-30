@@ -215,4 +215,31 @@ export class NotificationJobRepository {
     const { rows } = await pool.query(query, [id, user_id])
     return rows[0] || null
   }
+
+  async cancel_if_not_processing(id: string, user_id: string) {
+    const query = `
+      UPDATE notification_jobs
+      SET status = 'cancelled', updated_at = NOW()
+      WHERE id = $1 AND user_id = $2 AND status != 'processing'
+      RETURNING *
+    `
+    const { rows } = await pool.query(query, [id, user_id])
+    return rows[0] || null
+  }
+
+  async claim_for_processing(
+    id: string
+  ): Promise<NotificationJobResponse | null> {
+    const query = `
+      UPDATE notification_jobs
+      SET status = 'processing',
+          attempts = attempts + 1,
+          last_attempted_at = NOW(),
+          updated_at = NOW()
+      WHERE id = $1 AND status IN ('pending', 'failed')
+      RETURNING *
+    `
+    const { rows } = await pool.query(query, [id])
+    return rows[0] || null
+  }
 }

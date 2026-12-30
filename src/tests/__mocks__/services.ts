@@ -18,6 +18,7 @@ export const make_notification_job_service =
     create: vi.fn(),
     update_status: vi.fn(),
     increment_attempts: vi.fn(),
+    claim_for_processing: vi.fn(),
     get_by_id: vi.fn(),
     get_by_id_for_user: vi.fn(),
     get_by_idempotency: vi.fn(),

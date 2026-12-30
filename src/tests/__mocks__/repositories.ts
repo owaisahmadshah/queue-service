@@ -20,6 +20,8 @@ export const make_notification_job_repository =
     get_paginated_jobs_by_user_id: vi.fn(),
     delete_job: vi.fn(),
     get_stats: vi.fn(),
+    cancel_if_not_processing: vi.fn(),
+    claim_for_processing: vi.fn(),
   })
 
 export const make_outbox_repository = (): Partial<OutboxRepository> => ({

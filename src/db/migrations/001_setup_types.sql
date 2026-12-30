@@ -7,7 +7,7 @@ EXCEPTION
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE status AS ENUM ('pending', 'processing', 'completed', 'failed', 'dead');
+    CREATE TYPE status AS ENUM ('pending', 'processing', 'completed', 'failed', 'dead', 'cancelled');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;

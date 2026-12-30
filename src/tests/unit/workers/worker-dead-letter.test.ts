@@ -27,6 +27,11 @@ const build = (channel: "email" | "webhook", send_error: Error) => {
       user_id: "user-id",
       status: "pending",
     }),
+    claim_for_processing: vi.fn().mockResolvedValue({
+      id: "job-id",
+      user_id: "user-id",
+      status: "processing",
+    }),
     update_status: vi.fn().mockResolvedValue({}),
     increment_attempts: vi.fn().mockResolvedValue({}),
   }
