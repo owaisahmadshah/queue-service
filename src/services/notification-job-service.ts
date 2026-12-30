@@ -203,7 +203,10 @@ export class NotificationJobService {
     }
 
     const cancelled_job =
-      await this.notification_job_repository.cancel_if_not_processing(id, user_id)
+      await this.notification_job_repository.cancel_if_not_processing(
+        id,
+        user_id
+      )
 
     if (!cancelled_job) {
       throw new ApiError(
