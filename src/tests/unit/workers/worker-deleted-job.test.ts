@@ -28,66 +28,67 @@ vi.mock("bullmq", () => ({
 
 import { EmailWorker } from "../../../workers/email-worker.js"
 import { WebhookWorker } from "../../../workers/webhook-worker.js"
-import { ApiError } from "../../../utils/api-error.js"
 import logger from "../../../utils/logger.js"
 
-describe("workers handling deleted jobs", () => {
+const build_worker = (
+  channel: "email" | "webhook",
+  notification_job_service: Record<string, any>
+) => {
+  const delivery_logs_service = { create_log: vi.fn() }
+  const send = vi.fn()
+
+  if (channel === "email") {
+    const email_provider_service = {
+      find_default_by_user_id: vi.fn().mockResolvedValue({
+        api_key: "re_test_key",
+        provider: "resend",
+        default_from_email: "noreply@example.com",
+      }),
+    }
+    const email_adapters = new Map([
+      ["resend" as const, { provider: "resend" as const, send }],
+    ])
+
+    new EmailWorker(
+      notification_job_service as any,
+      delivery_logs_service as any,
+      {} as Redis,
+      {} as any,
+      email_provider_service as any,
+      email_adapters
+    )
+  } else {
+    new WebhookWorker(
+      notification_job_service as any,
+      delivery_logs_service as any,
+      { send_webhook: send } as any,
+      {} as Redis,
+      {} as any
+    )
+  }
+
+  return { send, delivery_logs_service }
+}
+
+describe("workers handling deleted or cancelled jobs", () => {
   afterEach(() => {
     worker_processors.length = 0
     vi.restoreAllMocks()
   })
 
-  it.each([
-    ["email", "update_status"],
-    ["email", "increment_attempts"],
-    ["webhook", "update_status"],
-    ["webhook", "increment_attempts"],
-  ])(
-    "does not retry a %s job deleted during %s",
-    async (channel, deletion_point) => {
+  it.each(["email", "webhook"] as const)(
+    "skips sending when a %s job is already cancelled",
+    async (channel) => {
       const notification_job_service = {
         get_by_id: vi.fn().mockResolvedValue({
           id: "job-id",
-          status: "pending",
+          user_id: "user-id",
+          status: "cancelled",
         }),
+        claim_for_processing: vi.fn(),
         update_status: vi.fn(),
-        increment_attempts: vi.fn(),
       }
-      if (deletion_point === "update_status") {
-        notification_job_service.update_status.mockRejectedValue(
-          new ApiError(404, "Missing")
-        )
-      } else {
-        notification_job_service.update_status.mockResolvedValue({})
-        notification_job_service.increment_attempts.mockRejectedValue(
-          new ApiError(404, "Missing")
-        )
-      }
-      const delivery_logs_service = { create_log: vi.fn() }
-      const channel_service =
-        channel === "email"
-          ? { send_email: vi.fn() }
-          : { send_webhook: vi.fn() }
-      const warn_spy = vi.spyOn(logger, "warn").mockImplementation(() => logger)
-
-      if (channel === "email") {
-        new EmailWorker(
-          notification_job_service as any,
-          delivery_logs_service as any,
-          {} as Redis,
-          {} as any,
-          {} as any,
-          new Map()
-        )
-      } else {
-        new WebhookWorker(
-          notification_job_service as any,
-          delivery_logs_service as any,
-          channel_service as any,
-          {} as Redis,
-          {} as any
-        )
-      }
+      const { send } = build_worker(channel, notification_job_service)
 
       await expect(
         worker_processors[0]!({
@@ -95,21 +96,43 @@ describe("workers handling deleted jobs", () => {
           attemptsMade: 0,
         })
       ).resolves.toBeUndefined()
-      if (deletion_point === "update_status") {
-        expect(
-          notification_job_service.increment_attempts
-        ).not.toHaveBeenCalled()
-      } else {
-        expect(
-          notification_job_service.increment_attempts
-        ).toHaveBeenCalledOnce()
-      }
+
       expect(
-        channel_service.send_email ?? channel_service.send_webhook
+        notification_job_service.claim_for_processing
       ).not.toHaveBeenCalled()
-      expect(warn_spy).toHaveBeenCalledWith(
-        "Notification job no longer exists; skipping",
-        { job_id: "job-id" }
+      expect(send).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(["email", "webhook"] as const)(
+    "does not send or retry a %s job when claim_for_processing returns null (deleted or cancelled mid-flight)",
+    async (channel) => {
+      const notification_job_service = {
+        get_by_id: vi.fn().mockResolvedValue({
+          id: "job-id",
+          user_id: "user-id",
+          status: "pending",
+        }),
+        claim_for_processing: vi.fn().mockResolvedValue(null),
+        update_status: vi.fn(),
+      }
+      const info_spy = vi.spyOn(logger, "info").mockImplementation(() => logger)
+      const { send } = build_worker(channel, notification_job_service)
+
+      await expect(
+        worker_processors[0]!({
+          data: { id: "job-id", payload: {} },
+          attemptsMade: 0,
+        })
+      ).resolves.toBeUndefined()
+
+      expect(
+        notification_job_service.claim_for_processing
+      ).toHaveBeenCalledWith("job-id")
+      expect(send).not.toHaveBeenCalled()
+      expect(notification_job_service.update_status).not.toHaveBeenCalled()
+      expect(info_spy).toHaveBeenCalledWith(
+        "Job is cancelled, completed, dead, deleted, or already processing; skipping"
       )
     }
   )

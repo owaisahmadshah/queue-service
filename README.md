@@ -69,7 +69,7 @@ Processed outbox rows are deleted by the relay after 24 hours so the table does 
 - **Smart failure handling**: for webhooks and email providers, 4xx responses are treated as permanent and are not retried (except 429, and 408 for webhooks), while 5xx responses, timeouts, and network errors are retried
 - **Idempotency keys**: scoped per user and enforced by a unique index. The same key with the same payload returns the existing job, and the same key with a different payload returns `409 Conflict` (payloads are compared by fingerprint)
 - **Dead letter log**: permanently failed jobs are preserved with their failure reason and can be replayed with one API call
-- **Job cancellation**: cancel any job that is not currently processing
+- **Job cancellation**: cancel any job that is not currently processing. If a worker has already claimed the job, cancellation returns `400` and the in-flight delivery finishes (best-effort cancellation)
 - **Scheduled jobs**: delay delivery to a future time
 - **Priority queuing**: higher priority jobs are processed first
 - **Cursor-based pagination**: stable pagination on every list endpoint, even as data changes
@@ -84,9 +84,11 @@ Processed outbox rows are deleted by the relay after 24 hours so the table does 
 stateDiagram-v2
     [*] --> pending
     pending --> processing
+    pending --> cancelled
     processing --> completed
     processing --> failed
     failed --> processing: retry
+    failed --> cancelled
     failed --> dead: attempts exhausted
     dead --> pending: replay
 ```

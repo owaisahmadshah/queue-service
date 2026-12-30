@@ -48,21 +48,7 @@ export class WebhookWorker {
 
         if (
           !current_job ||
-          ["completed", "dead"].includes(current_job.status)
-        ) {
-          return
-        }
-
-        if (
-          !(await this.run_for_existing_job(job_id, async () => {
-            await this.notification_job_service.update_status(
-              job_id,
-              "processing"
-            )
-            await this.notification_job_service.increment_attempts(job_id)
-            job_attempts_total.inc({ channel: "webhook" })
-            job_logger.info("Processing job")
-          }))
+          ["completed", "dead", "cancelled"].includes(current_job.status)
         ) {
           return
         }
@@ -70,6 +56,19 @@ export class WebhookWorker {
         const start_time = Date.now()
 
         try {
+          const claimed_job =
+            await this.notification_job_service.claim_for_processing(job_id)
+
+          if (!claimed_job) {
+            job_logger.info(
+              "Job is cancelled, completed, dead, deleted, or already processing; skipping"
+            )
+            return
+          }
+
+          job_attempts_total.inc({ channel: "webhook" })
+          job_logger.info("Processing job")
+
           await this.webhook_service.send_webhook(job.data.payload)
 
           if (

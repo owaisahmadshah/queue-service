@@ -576,9 +576,9 @@ describe("NotificationJobService", () => {
     })
 
     it("should throw 404 when job not found", async () => {
-      vi.mocked(mocks.notification_job_repository.get_by_id!).mockResolvedValue(
-        null
-      )
+      vi.mocked(
+        mocks.notification_job_repository.get_by_id_for_user!
+      ).mockResolvedValue(null)
 
       await expect(
         service.delete_job("job-uuid-123", "user-uuid-123")
@@ -591,40 +591,62 @@ describe("NotificationJobService", () => {
       vi.mocked(
         mocks.notification_job_repository.get_by_id_for_user!
       ).mockResolvedValue(make_job({ status: "processing" }))
+      vi.mocked(
+        mocks.notification_job_repository.cancel_if_not_processing!
+      ).mockResolvedValue(null)
 
       await expect(
         service.delete_job("job-uuid-123", "user-uuid-123")
       ).rejects.toMatchObject({
         statusCode: 400,
+        message: "Cannot delete a job that is currently processing",
       })
+
+      expect(mocks.notification_queue.remove_email_job).not.toHaveBeenCalled()
     })
 
-    it("should remove from email queue when channel is email", async () => {
-      vi.mocked(
-        mocks.notification_job_repository.get_by_id_for_user!
-      ).mockResolvedValue(make_job({ channel: "email", status: "pending" }))
-      vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
-      vi.mocked(
-        mocks.dead_letter_logs_service.delete_logs_by_job_id!
-      ).mockResolvedValue()
-      vi.mocked(
-        mocks.delivery_logs_service.delete_logs_by_job_id!
-      ).mockResolvedValue()
-      vi.mocked(
-        mocks.notification_job_repository.delete_job!
-      ).mockResolvedValue(make_job())
+    it.each(["pending", "completed", "dead"] as const)(
+      "should cancel and remove a %s email job from the queue",
+      async (status) => {
+        const job = make_job({ channel: "email", status })
+        vi.mocked(
+          mocks.notification_job_repository.get_by_id_for_user!
+        ).mockResolvedValue(job)
+        vi.mocked(
+          mocks.notification_job_repository.cancel_if_not_processing!
+        ).mockResolvedValue({ ...job, status: "cancelled" })
+        vi.mocked(
+          mocks.notification_queue.remove_email_job!
+        ).mockResolvedValue()
+        vi.mocked(
+          mocks.dead_letter_logs_service.delete_logs_by_job_id!
+        ).mockResolvedValue()
+        vi.mocked(
+          mocks.delivery_logs_service.delete_logs_by_job_id!
+        ).mockResolvedValue()
+        vi.mocked(
+          mocks.notification_job_repository.delete_job!
+        ).mockResolvedValue(job)
 
-      await service.delete_job("job-uuid-123", "user-uuid-123")
+        await service.delete_job("job-uuid-123", "user-uuid-123")
 
-      expect(mocks.notification_queue.remove_email_job).toHaveBeenCalledWith(
-        "job-uuid-123"
-      )
-    })
+        expect(
+          mocks.notification_job_repository.cancel_if_not_processing
+        ).toHaveBeenCalledWith("job-uuid-123", "user-uuid-123")
+        expect(mocks.notification_queue.remove_email_job).toHaveBeenCalledWith(
+          "job-uuid-123"
+        )
+      }
+    )
 
     it("should run deletion in a transaction and release connection", async () => {
+      const job = make_job({ status: "pending" })
       vi.mocked(
         mocks.notification_job_repository.get_by_id_for_user!
-      ).mockResolvedValue(make_job({ status: "pending" }))
+      ).mockResolvedValue(job)
+      vi.mocked(
+        mocks.notification_job_repository.cancel_if_not_processing!
+      ).mockResolvedValue({ ...job, status: "cancelled" })
       vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
       vi.mocked(
         mocks.dead_letter_logs_service.delete_logs_by_job_id!
@@ -634,7 +656,7 @@ describe("NotificationJobService", () => {
       ).mockResolvedValue()
       vi.mocked(
         mocks.notification_job_repository.delete_job!
-      ).mockResolvedValue(make_job())
+      ).mockResolvedValue(job)
 
       await service.delete_job("job-uuid-123", "user-uuid-123")
 
@@ -644,9 +666,13 @@ describe("NotificationJobService", () => {
     })
 
     it("should rollback and release connection when transaction fails", async () => {
+      const job = make_job({ status: "pending" })
       vi.mocked(
         mocks.notification_job_repository.get_by_id_for_user!
-      ).mockResolvedValue(make_job({ status: "pending" }))
+      ).mockResolvedValue(job)
+      vi.mocked(
+        mocks.notification_job_repository.cancel_if_not_processing!
+      ).mockResolvedValue({ ...job, status: "cancelled" })
       vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
       vi.mocked(
         mocks.dead_letter_logs_service.delete_logs_by_job_id!

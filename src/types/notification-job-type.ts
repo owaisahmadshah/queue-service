@@ -10,6 +10,7 @@ export const notification_job_status_schema = z.enum([
   "completed",
   "failed",
   "dead",
+  "cancelled",
 ])
 
 const jsonb_schema = z.record(z.string(), z.any())

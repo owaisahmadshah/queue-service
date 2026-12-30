@@ -202,7 +202,10 @@ export class NotificationJobService {
       throw new ApiError(404, "Job not found")
     }
 
-    if (job.status === "processing") {
+    const cancelled_job =
+      await this.notification_job_repository.cancel_if_not_processing(id, user_id)
+
+    if (!cancelled_job) {
       throw new ApiError(
         400,
         "Cannot delete a job that is currently processing"
@@ -257,5 +260,9 @@ export class NotificationJobService {
       id,
       user_id
     )
+  }
+
+  async claim_for_processing(id: string) {
+    return await this.notification_job_repository.claim_for_processing(id)
   }
 }
