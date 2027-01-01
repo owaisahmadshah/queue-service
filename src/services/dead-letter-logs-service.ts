@@ -1,4 +1,4 @@
-import { delay, inject, injectable } from "tsyringe"
+import { inject, injectable } from "tsyringe"
 
 import { DeadLetterLogsRepository } from "../repositories/dead-letter-logs-repository.js"
 import { NotificationJobService } from "./notification-job-service.js"
@@ -15,7 +15,7 @@ export class DeadLetterLogsService {
   constructor(
     @inject(DeadLetterLogsRepository)
     private dead_letter_log_repository: DeadLetterLogsRepository,
-    @inject(delay(() => NotificationJobService))
+    @inject(NotificationJobService)
     private notification_service: NotificationJobService
   ) {}
 

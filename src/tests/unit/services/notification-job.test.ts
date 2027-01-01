@@ -4,7 +4,7 @@ import type { NotificationJobRepository } from "../../../repositories/notificati
 import type { CryptoService } from "../../../services/crypto-service.js"
 import type { NotificationQueue } from "../../../queues/notification-queue.js"
 import type { DeliveryLogsService } from "../../../services/delivery-logs-service.js"
-import type { DeadLetterLogsService } from "../../../services/dead-letter-logs-service.js"
+import type { DeadLetterLogsRepository } from "../../../repositories/dead-letter-logs-repository.js"
 import type { OutboxRepository } from "../../../repositories/outbox-jobs-repository.js"
 import type { EmailProviderService } from "../../../services/email-provider-service.js"
 
@@ -12,6 +12,7 @@ import { NotificationJobService } from "../../../services/notification-job-servi
 import {
   make_notification_job_repository,
   make_outbox_repository,
+  make_dead_letter_logs_repository,
 } from "../../__mocks__/repositories.js"
 import { pool, mock_tx } from "../../__mocks__/pool.js"
 import { ApiError } from "../../../utils/api-error.js"
@@ -19,7 +20,6 @@ import { ApiError } from "../../../utils/api-error.js"
 import {
   make_crypto_service,
   make_delivery_logs_service,
-  make_dead_letter_logs_service,
   make_notification_queue,
   make_email_provider_service,
 } from "../../__mocks__/services.js"
@@ -71,7 +71,7 @@ const make_mocks = () => ({
   crypto_service: make_crypto_service(),
   notification_queue: make_notification_queue(),
   delivery_logs_service: make_delivery_logs_service(),
-  dead_letter_logs_service: make_dead_letter_logs_service(),
+  dead_letter_logs_repository: make_dead_letter_logs_repository(),
   outbox_repository: make_outbox_repository(),
   email_provider_service: make_email_provider_service(),
 })
@@ -82,7 +82,7 @@ const make_service = (mocks: ReturnType<typeof make_mocks>) => {
     mocks.crypto_service as CryptoService,
     mocks.notification_queue as NotificationQueue,
     mocks.delivery_logs_service as DeliveryLogsService,
-    mocks.dead_letter_logs_service as DeadLetterLogsService,
+    mocks.dead_letter_logs_repository as DeadLetterLogsRepository,
     mocks.outbox_repository as OutboxRepository,
     mocks.email_provider_service as EmailProviderService
   )
@@ -619,8 +619,8 @@ describe("NotificationJobService", () => {
           mocks.notification_queue.remove_email_job!
         ).mockResolvedValue()
         vi.mocked(
-          mocks.dead_letter_logs_service.delete_logs_by_job_id!
-        ).mockResolvedValue()
+          mocks.dead_letter_logs_repository.delete_logs_by_id!
+        ).mockResolvedValue(null)
         vi.mocked(
           mocks.delivery_logs_service.delete_logs_by_job_id!
         ).mockResolvedValue()
@@ -649,8 +649,8 @@ describe("NotificationJobService", () => {
       ).mockResolvedValue({ ...job, status: "cancelled" })
       vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
       vi.mocked(
-        mocks.dead_letter_logs_service.delete_logs_by_job_id!
-      ).mockResolvedValue()
+        mocks.dead_letter_logs_repository.delete_logs_by_id!
+      ).mockResolvedValue(null)
       vi.mocked(
         mocks.delivery_logs_service.delete_logs_by_job_id!
       ).mockResolvedValue()
@@ -675,7 +675,7 @@ describe("NotificationJobService", () => {
       ).mockResolvedValue({ ...job, status: "cancelled" })
       vi.mocked(mocks.notification_queue.remove_email_job!).mockResolvedValue()
       vi.mocked(
-        mocks.dead_letter_logs_service.delete_logs_by_job_id!
+        mocks.dead_letter_logs_repository.delete_logs_by_id!
       ).mockRejectedValue(new Error("DB error"))
 
       await expect(

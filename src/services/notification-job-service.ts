@@ -12,7 +12,7 @@ import { CryptoService } from "./crypto-service.js"
 import { ApiError } from "../utils/api-error.js"
 import { NotificationQueue } from "../queues/notification-queue.js"
 import { DeliveryLogsService } from "./delivery-logs-service.js"
-import { DeadLetterLogsService } from "./dead-letter-logs-service.js"
+import { DeadLetterLogsRepository } from "../repositories/dead-letter-logs-repository.js"
 import { pool, with_transaction } from "../db/pool.js"
 import { OutboxRepository } from "../repositories/outbox-jobs-repository.js"
 import { EmailProviderService } from "./email-provider-service.js"
@@ -30,8 +30,8 @@ export class NotificationJobService {
     private notification_queue: NotificationQueue,
     @inject(DeliveryLogsService)
     private delivery_logs_service: DeliveryLogsService,
-    @inject(DeadLetterLogsService)
-    private dead_letter_logs_service: DeadLetterLogsService,
+    @inject(DeadLetterLogsRepository)
+    private dead_letter_logs_repository: DeadLetterLogsRepository,
     @inject(OutboxRepository)
     private outbox_repository: OutboxRepository,
     @inject(EmailProviderService)
@@ -226,7 +226,7 @@ export class NotificationJobService {
     try {
       await tx.query("BEGIN")
 
-      await this.dead_letter_logs_service.delete_logs_by_job_id(id, tx)
+      await this.dead_letter_logs_repository.delete_logs_by_id(id, tx)
       await this.delivery_logs_service.delete_logs_by_job_id(id, tx)
       await this.notification_job_repository.delete_job(id, user_id, tx)
 
