@@ -1,4 +1,5 @@
 import http from "k6/http"
+import { check } from "k6"
 
 import type { CreateNotificationJob } from "../../types/notification-job-type.js"
 import type {
@@ -6,21 +7,37 @@ import type {
   WebhookJobPayload,
 } from "../../types/payload-type.js"
 
+const NOTIFY_URL = "http://127.0.0.1:3030/api/v1/notification-jobs/notify"
+const SINK_URL = "http://127.0.0.1:7070/sink"
+
+const api_keys: string[] = JSON.parse(open("./keys.json"))
+
+if (api_keys.length === 0) {
+  throw new Error("keys.json is empty — run seed-loadtest.ts first")
+}
+
 export const options = {
-  iterations: 10,
+  stages: [
+    { duration: "30s", target: 20 }, // ramp up
+    { duration: "1m", target: 20 }, // steady state
+    { duration: "30s", target: 0 }, // ramp down
+  ],
+  thresholds: {
+    http_req_duration: ["p(95)<500"],
+    http_req_failed: ["rate<0.01"],
+    checks: ["rate>0.99"],
+  },
 }
 
-const apiKeys: string[] = JSON.parse(open("./keys.json"))
-
-function genRandNum(min: number, max: number) {
-  const minCeiled = Math.ceil(min)
-  const maxFloored = Math.floor(max)
-  return Math.floor(Math.random() * (maxFloored - minCeiled + 1)) + minCeiled
+function gen_rand_num(min: number, max: number): number {
+  const min_ceiled = Math.ceil(min)
+  const max_floored = Math.floor(max)
+  return Math.floor(Math.random() * (max_floored - min_ceiled + 1)) + min_ceiled
 }
 
-const genRandJob = (): CreateNotificationJob => {
+function gen_rand_job(): CreateNotificationJob {
   const channels = ["email", "webhook"] as const
-  const channel = channels[genRandNum(0, channels.length - 1)]!
+  const channel = channels[gen_rand_num(0, channels.length - 1)]!
   const unique_id = crypto.randomUUID()
   const timestamp = new Date().toISOString()
 
@@ -32,7 +49,7 @@ const genRandJob = (): CreateNotificationJob => {
           html: `<p>Job ${unique_id} sent at ${timestamp}</p>`,
         }
       : {
-          url: "http://127.0.0.1:7070/sink",
+          url: SINK_URL,
           method: "POST",
           data: {
             event: "notification.sent",
@@ -45,7 +62,7 @@ const genRandJob = (): CreateNotificationJob => {
   return {
     channel,
     payload,
-    priority: genRandNum(0, 5),
+    priority: gen_rand_num(0, 5),
     status: "pending",
     idempotency_key: `loadtest-${unique_id}`,
     max_attempts: 3,
@@ -53,14 +70,17 @@ const genRandJob = (): CreateNotificationJob => {
 }
 
 export default function () {
-  const URL = "http://127.0.0.1:3030/api/v1/notification-jobs/notify"
-  const job = genRandJob()
-  const apiKey = apiKeys[(__VU - 1) % apiKeys.length]
+  const job = gen_rand_job()
+  const api_key = api_keys[(__VU - 1) % api_keys.length]!
 
-  http.post(URL, JSON.stringify(job), {
+  const res = http.post(NOTIFY_URL, JSON.stringify(job), {
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": apiKey as string,
+      "x-api-key": api_key,
     },
+  })
+
+  check(res, {
+    "status is 201": (r) => r.status === 201,
   })
 }
