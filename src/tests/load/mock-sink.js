@@ -4,7 +4,7 @@ const hostname = "127.0.0.1"
 const port = 7070
 
 const server = createServer(async (req, res) => {
-  if (req.metho === "GET" && req.url === "/ping") {
+  if (req.method === "GET" && req.url === "/ping") {
     res.write(200, { "Content-Type": "text/plain" })
     return res.end("OK")
   }

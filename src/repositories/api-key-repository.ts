@@ -43,7 +43,7 @@ export class ApiKeyRepository {
 
   find_by_hash(key_hash: string) {
     const query = `
-      SELECT user_id, revoked_at 
+      SELECT id, user_id, revoked_at 
       FROM api_keys 
       WHERE key_hash = $1
       LIMIT 1

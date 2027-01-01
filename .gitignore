@@ -64,6 +64,7 @@ docker-compose.override.yml
 coverage/
 .nyc_output/
 jest-coverage/
+src/tests/load/keys.json
 
 # Misc
 .idea/
