@@ -1,0 +1,34 @@
+name: queue-service-test
+
+services:
+  db_test:
+    image: postgres:16-alpine
+    container_name: queue_service_db_test
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DATABASE}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test:
+        ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DATABASE}"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis_test:
+    image: redis:7-alpine
+    container_name: queue_service_redis_test
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-16379}:6379"
+    tmpfs:
+      - /data
+    command: redis-server --save "" --appendonly no
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

@@ -54,7 +54,7 @@ const migrate = async () => {
 
 // We check if the current file was the one executed by Node
 if (process.argv[1] === __filename) {
-  migrate()
+  migrate().finally(() => pool.end())
 }
 
 export default migrate
