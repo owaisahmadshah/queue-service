@@ -1,7 +1,8 @@
 import { createServer } from "node:http"
+import { randomUUID } from "node:crypto"
 
 const hostname = "127.0.0.1"
-const port = 7070
+const port = Number(process.env.MOCK_SINK_PORT ?? 7070)
 
 const server = createServer(async (req, res) => {
   if (req.method === "GET" && req.url === "/ping") {
@@ -10,11 +11,15 @@ const server = createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url === "/sink") {
-    // Sleep for 5ms to 10ms
     await sleep(5, 10)
-
     res.writeHead(200, { "Content-Type": "application/json" })
     return res.end(JSON.stringify({ status: "OK" }))
+  }
+
+  if (req.method === "POST" && req.url === "/emails") {
+    await sleep(5, 10)
+    res.writeHead(200, { "Content-Type": "application/json" })
+    return res.end(JSON.stringify({ id: `mock_${randomUUID()}` }))
   }
 
   res.writeHead(404, { "Content-Type": "text/plain" })
@@ -27,5 +32,5 @@ function sleep(min, max) {
 }
 
 server.listen(port, hostname, () => {
-  console.log(`Server running at http://${hostname}:${port}/`)
+  console.log(`Mock sink running at http://${hostname}:${port}/`)
 })

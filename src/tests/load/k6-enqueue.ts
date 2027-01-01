@@ -7,8 +7,9 @@ import type {
   WebhookJobPayload,
 } from "../../types/payload-type.js"
 
-const NOTIFY_URL = "http://127.0.0.1:3030/api/v1/notification-jobs/notify"
-const SINK_URL = "http://127.0.0.1:7070/sink"
+const NOTIFY_URL =
+  __ENV.NOTIFY_URL ?? "http://127.0.0.1:3031/api/v1/notification-jobs/notify"
+const SINK_URL = __ENV.SINK_URL ?? "http://127.0.0.1:7070/sink"
 
 const api_keys: string[] = JSON.parse(open("./keys.json"))
 

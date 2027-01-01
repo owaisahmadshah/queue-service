@@ -1,3 +1,5 @@
+import "reflect-metadata"
+
 import { writeFileSync } from "node:fs"
 
 import { pool } from "../../db/pool.js"
@@ -18,7 +20,9 @@ interface CreateApiKeyResponse {
 
 export async function seedData(key_count = 10): Promise<string[]> {
   const crypto_service = new CryptoService()
-  const base_url = "http://127.0.0.1:3030"
+  const base_url =
+    process.env.LOAD_TEST_BASE_URL ??
+    `http://127.0.0.1:${process.env.PORT ?? 3031}`
 
   const email = "owaisahmadqureshi019@gmail.com"
   const password = "12345678"
