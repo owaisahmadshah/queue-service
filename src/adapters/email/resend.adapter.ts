@@ -7,6 +7,7 @@ import type {
 } from "../../ports/notification-channel.port.js"
 import type { EmailJobPayload } from "../../types/payload-type.js"
 import { PermanentDeliveryError } from "../../utils/permanent-delivery-error.js"
+import { env } from "../../config/env.js"
 
 @injectable()
 export class ResendAdapter implements EmailProviderPort {
@@ -16,7 +17,7 @@ export class ResendAdapter implements EmailProviderPort {
     payload: EmailJobPayload,
     credentials: EmailProviderCredentials
   ): Promise<EmailDeliveryResult> {
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetch(env.RESEND_API_URL, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${credentials.api_key}`,

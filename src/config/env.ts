@@ -24,6 +24,7 @@ const envSchema = z.object({
     .int()
     .positive()
     .default(24 * 60 * 60 * 1000), // 24h
+  RESEND_API_URL: z.string().default("https://api.resend.com/emails"),
 })
 
 const parsed = envSchema.safeParse(process.env)
